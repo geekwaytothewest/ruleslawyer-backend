@@ -25,6 +25,10 @@ export class AttendeeService {
   async syncAttendee(data: Prisma.AttendeeCreateInput, ctx: Context) {
     try {
       this.logger.log(`Syncing attendee with data=${JSON.stringify(data)}`);
+      // Keep the existing registration code when re-syncing an attendee.
+      const updateData = { ...data };
+      delete updateData.registrationCode;
+
       return await ctx.prisma.attendee.upsert({
         where: {
           conventionId_tteBadgeNumber: {
@@ -33,7 +37,7 @@ export class AttendeeService {
           },
         },
         create: data,
-        update: data,
+        update: updateData,
       });
     } catch (ex) {
       this.logger.error(
