@@ -181,6 +181,7 @@ describe('AttendeeService', () => {
           badgeNumber: '1',
           barcode: '*000001*',
           tteBadgeNumber: 1,
+          registrationCode: 'newcode',
           convention: { connect: { id: 1 } },
         },
         ctx,
@@ -195,6 +196,10 @@ describe('AttendeeService', () => {
               tteBadgeNumber: 1,
             },
           },
+          create: expect.objectContaining({ registrationCode: 'newcode' }),
+          update: expect.not.objectContaining({
+            registrationCode: expect.anything(),
+          }),
         }),
       );
     });
