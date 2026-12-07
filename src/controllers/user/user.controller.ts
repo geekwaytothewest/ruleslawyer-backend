@@ -5,14 +5,21 @@ import {
   UseGuards,
   NotFoundException,
 } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiNotFoundResponse,
+} from '@nestjs/swagger';
 import { UserService } from '../../services/user/user.service';
-import { User as UserModel } from '@prisma/client';
+import { Attendee, User as UserModel } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
+import { AttendeeEntity } from '../../common/entities/attendee.entity';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { UserGuard } from '../../guards/user/user.guard';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
+import { AttendeeService } from '../../services/attendee/attendee.service';
 
 @ApiTags('users')
 @ApiBearerAuth('jwt')
@@ -22,6 +29,7 @@ export class UserController {
 
   constructor(
     private readonly userService: UserService,
+    private readonly attendeeService: AttendeeService,
     private readonly prismaService: PrismaService,
   ) {
     this.ctx = {
@@ -63,5 +71,40 @@ export class UserController {
       superAdmin: user.superAdmin,
       pronounsId: user.pronounsId,
     };
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: AttendeeEntity,
+    isArray: true,
+    description:
+      "The user's badges (attendee records) across all conventions; empty if none are linked.",
+  })
+  @ApiNotFoundResponse({ description: 'No user with that id or email.' })
+  @Get(':id/badges')
+  async getBadgesById(@Param('id') id: string): Promise<Attendee[]> {
+    let user: UserModel | null;
+
+    if (!isNaN(Number(id))) {
+      user = await this.userService.user(
+        {
+          id: Number(id),
+        },
+        this.ctx,
+      );
+    } else {
+      user = await this.userService.user(
+        {
+          email: String(id),
+        },
+        this.ctx,
+      );
+    }
+
+    if (!user) {
+      return Promise.reject(new NotFoundException());
+    }
+
+    return await this.attendeeService.getByUserId(user.id, this.ctx);
   }
 }

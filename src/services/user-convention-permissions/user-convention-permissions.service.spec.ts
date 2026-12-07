@@ -349,4 +349,44 @@ describe('UserConventionPermissionsService', () => {
       expect(result.conventions[0].conventionId).toBe(7);
     });
   });
+
+  describe('upsertPermissions', () => {
+    it('creates with the given flags (others false) or updates only those flags', async () => {
+      const row = { id: 1, userId: 9, conventionId: 2, attendee: true } as any;
+      mockCtx.prisma.userConventionPermissions.upsert.mockResolvedValue(row);
+
+      const result = await service.upsertPermissions(
+        9,
+        2,
+        { attendee: true },
+        ctx,
+      );
+
+      expect(result).toBe(row);
+      expect(
+        mockCtx.prisma.userConventionPermissions.upsert,
+      ).toHaveBeenCalledWith({
+        where: { userId_conventionId: { userId: 9, conventionId: 2 } },
+        create: {
+          user: { connect: { id: 9 } },
+          convention: { connect: { id: 2 } },
+          admin: false,
+          geekGuide: false,
+          kiosk: false,
+          attendee: true,
+        },
+        update: { attendee: true },
+      });
+    });
+
+    it('rejects when the upsert throws', async () => {
+      mockCtx.prisma.userConventionPermissions.upsert.mockRejectedValue(
+        new Error('db error'),
+      );
+
+      await expect(
+        service.upsertPermissions(9, 2, { attendee: true }, ctx),
+      ).rejects.toThrow('db error');
+    });
+  });
 });

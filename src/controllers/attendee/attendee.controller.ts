@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  UseGuards,
-  Post,
-  Body,
-  Put,
-} from '@nestjs/common';
+import { Controller, Get, Param, UseGuards, Body, Put } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import { Attendee as AttendeeModel, Prisma } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';

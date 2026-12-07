@@ -79,6 +79,7 @@ model Attendee {
   @@unique([conventionId, badgeNumber])
   @@unique([conventionId, barcode])
   @@unique([conventionId, tteBadgeNumber])
+  @@unique([conventionId, userId])
 }
 
 /// A category of badge (e.g. attendee, exhibitor, staff) assignable to attendees.

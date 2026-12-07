@@ -640,4 +640,56 @@ describe('AttendeeService', () => {
       ).rejects.toThrow('db error');
     });
   });
+  describe('attendeeQrCodeLookup', () => {
+    it('finds the attendee matching QR code, badge name, and badge number', async () => {
+      const attendee = { id: 7, registrationCode: 'ABC123' } as any;
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(attendee);
+
+      const result = await service.attendeeQrCodeLookup(
+        'ABC123',
+        'Ada Lovelace',
+        '42',
+        ctx,
+      );
+
+      expect(result).toBe(attendee);
+      expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith({
+        where: {
+          registrationCode: 'ABC123',
+          badgeName: 'Ada Lovelace',
+          badgeNumber: '42',
+        },
+      });
+    });
+
+    it('returns null (rather than throwing) when nothing matches', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.attendeeQrCodeLookup('NOPE', 'Nobody', '0', ctx),
+      ).resolves.toBeNull();
+    });
+  });
+
+  describe('getByUserIdAndConvention', () => {
+    it('scopes the lookup to both the user and the convention', async () => {
+      const attendee = { id: 3, userId: 9, conventionId: 2 } as any;
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(attendee);
+
+      const result = await service.getByUserIdAndConvention(9, 2, ctx);
+
+      expect(result).toBe(attendee);
+      expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith({
+        where: { userId: 9, conventionId: 2 },
+      });
+    });
+
+    it('returns null when the user has no attendee at that convention', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.getByUserIdAndConvention(9, 2, ctx),
+      ).resolves.toBeNull();
+    });
+  });
 });

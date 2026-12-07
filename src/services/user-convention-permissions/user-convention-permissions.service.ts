@@ -181,4 +181,43 @@ export class UserConventionPermissionsService {
       return Promise.reject(ex);
     }
   }
+
+  /**
+   * Grant permission flags to a user for a convention, creating their
+   * permissions row if they don't have one yet. Only the flags passed in are
+   * changed on an existing row, so granting `attendee` to a user who is already
+   * a geek guide/admin/kiosk keeps those roles. Missing flags default to false
+   * on create. Keyed on the @@unique([userId, conventionId]) constraint.
+   */
+  async upsertPermissions(
+    userId: number,
+    conventionId: number,
+    permissions: Partial<
+      Pick<
+        UserConventionPermissions,
+        'admin' | 'geekGuide' | 'kiosk' | 'attendee'
+      >
+    >,
+    ctx: Context,
+  ): Promise<UserConventionPermissions> {
+    try {
+      return await ctx.prisma.userConventionPermissions.upsert({
+        where: {
+          userId_conventionId: { userId, conventionId },
+        },
+        create: {
+          user: { connect: { id: userId } },
+          convention: { connect: { id: conventionId } },
+          admin: false,
+          geekGuide: false,
+          kiosk: false,
+          attendee: false,
+          ...permissions,
+        },
+        update: permissions,
+      });
+    } catch (ex) {
+      return Promise.reject(ex);
+    }
+  }
 }
