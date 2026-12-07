@@ -946,6 +946,16 @@ export class LegacyController {
       `Attendee found with attendeeBadgeNumber=${body.attendeeBadgeNumber}, conId=${conId}`,
     );
 
+    if (attendee.lostBadge) {
+      this.logger.error(
+        `Badge #${body.attendeeBadgeNumber} has been reported lost.`,
+      );
+      throw new BadRequestException({
+        Errors: [`Badge #${body.attendeeBadgeNumber} has been reported lost.`],
+        Result: null,
+      });
+    }
+
     const attendeeCheckouts = attendee.checkOuts.filter((co) => !co.checkIn);
 
     let checkoutString = '';
