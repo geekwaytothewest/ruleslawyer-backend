@@ -2692,6 +2692,33 @@ describe('LegacyController', () => {
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    it('should throw when the attendee badge has been reported lost', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        id: 1,
+        barcode: '*00001*',
+        badgeNumber: '1',
+        badgeName: 'Ada',
+        lostBadge: true,
+        checkOuts: [],
+      } as any);
+
+      await expect(
+        controller.checkoutCopy(
+          { attendeeBadgeNumber: '1', libraryId: '1', overrideLimit: true },
+          1,
+          1,
+          { id: 1 },
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          Errors: ['Badge #1 has been reported lost.'],
+          Result: null,
+        },
+      });
+      expect(mockCtx.prisma.copy.findUnique).not.toHaveBeenCalled();
+      expect(mockCtx.prisma.checkOut.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('checkinCopy attendee found', () => {
