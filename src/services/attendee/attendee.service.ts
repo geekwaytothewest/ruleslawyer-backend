@@ -386,4 +386,29 @@ export class AttendeeService {
       return Promise.reject(ex);
     }
   }
+
+  async attendeeQrCodeLookup(
+    qrCode: string,
+    badgeName: string,
+    badgeNumber: string,
+    ctx: Context,
+  ) {
+    return await ctx.prisma.attendee.findFirst({
+      where: {
+        registrationCode: qrCode,
+        badgeName: badgeName,
+        badgeNumber: badgeNumber,
+      },
+    });
+  }
+
+  async getByUserId(userId: number, ctx: Context) {
+    return await ctx.prisma.attendee.findMany({ where: { userId: userId } });
+  }
+
+  async getByUserIdAndConvention(userId: number, conId: number, ctx: Context) {
+    return await ctx.prisma.attendee.findFirst({
+      where: { userId: userId, conventionId: conId },
+    });
+  }
 }

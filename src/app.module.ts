@@ -21,6 +21,7 @@ import { FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ConventionTypeModule } from './modules/convention-type/convention-type.module';
+import { QrModule } from './modules/qr/qr.module';
 
 const routes = [
   {
@@ -71,6 +72,10 @@ const routes = [
     path: '/api/attendee',
     module: AttendeeModule,
   },
+  {
+    path: '/api/qr',
+    module: QrModule,
+  },
 ];
 
 @Module({
@@ -90,6 +95,7 @@ const routes = [
     LegacyModule,
     PermissionsModule,
     ConventionTypeModule,
+    QrModule,
     ClsModule.forRoot({
       global: true,
       middleware: {
