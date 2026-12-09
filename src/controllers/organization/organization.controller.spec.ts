@@ -11,7 +11,11 @@ import {
 import { createMock } from '@golevelup/ts-jest';
 import fastify = require('fastify');
 import { BadRequestException, ExecutionContext } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
 import { OrganizationModule } from '../../modules/organization/organization.module';
+import { OrganizationAdminGuard } from '../../guards/organization/organization-admin.guard';
+import { CollectionWriteGuard } from '../../guards/collection/collection-write.guard';
 
 describe('OrganizationController', () => {
   let controller: OrganizationController;
@@ -194,8 +198,25 @@ describe('OrganizationController', () => {
     });
   });
 
+  describe('collection route params', () => {
+    // CollectionWriteGuard only ties the collection to the org when the org
+    // param is named :orgId, so these must not go back to :id.
+    it.each([
+      ['deleteCollection', ':orgId/col/:colId'],
+      ['createCopy', ':orgId/col/:colId/copy'],
+    ] as const)('%s is routed as %s', (method, path) => {
+      const handler = OrganizationController.prototype[method];
+
+      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(path);
+      expect(new Reflector().get('__guards__', handler)).toEqual(
+        expect.arrayContaining([OrganizationAdminGuard, CollectionWriteGuard]),
+      );
+    });
+  });
+
   describe('createCopy', () => {
     it('should create a copy', async () => {
+      mockCtx.prisma.game.findMany.mockResolvedValue([{ id: 1 }] as any);
       mockCtx.prisma.copy.upsert.mockResolvedValue({
         id: 1,
         gameId: 1,
@@ -242,6 +263,38 @@ describe('OrganizationController', () => {
       expect(args.create.game).toEqual({
         create: { name: 'Test', organization: { connect: { id: 1 } } },
       });
+    });
+
+    it('looks the connected game up within the route org', async () => {
+      mockCtx.prisma.game.findMany.mockResolvedValue([{ id: 9 }] as any);
+      mockCtx.prisma.copy.upsert.mockResolvedValue({ id: 3 } as any);
+
+      await controller.createCopy(4, 1, {
+        game: { connect: { id: 9 } },
+        barcode: '1',
+        barcodeLabel: '1',
+      });
+
+      expect(mockCtx.prisma.game.findMany).toHaveBeenCalledWith({
+        where: { id: 9, organizationId: 4 },
+        select: { id: true },
+      });
+      const args = mockCtx.prisma.copy.upsert.mock.calls[0][0];
+      expect(args.create.game).toEqual({ connect: { id: 9 } });
+    });
+
+    it("should reject connecting another org's game", async () => {
+      // Game 9 exists but not in org 4, so the org-scoped lookup finds nothing.
+      mockCtx.prisma.game.findMany.mockResolvedValue([]);
+
+      await expect(
+        controller.createCopy(4, 1, {
+          game: { connect: { id: 9 } },
+          barcode: '1',
+          barcodeLabel: '1',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockCtx.prisma.copy.upsert).not.toHaveBeenCalled();
     });
 
     it('should reject a game with both connect and create', async () => {

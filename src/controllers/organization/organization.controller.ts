@@ -161,32 +161,52 @@ export class OrganizationController {
     description:
       'The deleted collection, or a message explaining why it could not be deleted (e.g. tied to a convention).',
   })
-  @Delete(':id/col/:colId')
+  @Delete(':orgId/col/:colId')
   async deleteCollection(
-    @Param('id') id: number,
+    @Param('orgId') orgId: number,
     @Param('colId') colId: number,
   ) {
-    return await this.collectionService.deleteCollection(colId, this.ctx);
+    return await this.collectionService.deleteCollection(
+      Number(colId),
+      this.ctx,
+    );
   }
 
   @UseGuards(JwtAuthGuard, OrganizationAdminGuard, CollectionWriteGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: CopyEntity })
-  @Post(':id/col/:colId/copy')
+  @Post(':orgId/col/:colId/copy')
   async createCopy(
-    @Param('id') id: number,
+    @Param('orgId') orgId: number,
     @Param('colId') colId: number,
     @Body() copyData: CreateCopyDto,
   ) {
     const { game, ...rest } = copyData;
     let gameRelation: Prisma.GameCreateNestedOneWithoutCopiesInput;
     if (game.connect && !game.create) {
-      gameRelation = { connect: { id: game.connect.id } };
+      // An existing game must be one of this org's. Otherwise the copy would
+      // be filed under another org's game and show up in its game lists.
+      const [orgGame] = await this.gameService.search(
+        {
+          where: {
+            id: Number(game.connect.id),
+            organizationId: Number(orgId),
+          },
+          select: { id: true },
+        },
+        this.ctx,
+      );
+
+      if (!orgGame) {
+        throw new BadRequestException('game not found in this organization');
+      }
+
+      gameRelation = { connect: { id: orgGame.id } };
     } else if (game.create && !game.connect) {
       gameRelation = {
         create: {
           name: game.create.name,
-          organization: { connect: { id: Number(id) } },
+          organization: { connect: { id: Number(orgId) } },
         },
       };
     } else {
@@ -205,7 +225,7 @@ export class OrganizationController {
       },
       organization: {
         connect: {
-          id: Number(id),
+          id: Number(orgId),
         },
       },
       dateAdded: new Date(),

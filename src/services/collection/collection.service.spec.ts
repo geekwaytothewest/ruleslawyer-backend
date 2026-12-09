@@ -1,3 +1,8 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CollectionService } from './collection.service';
 import { Context, MockContext, createMockContext } from '../prisma/context';
@@ -528,6 +533,34 @@ describe('CollectionService', () => {
       expect(result.id).toBe(1);
     });
 
+    it('attaches the new collection to the existing convention', async () => {
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+
+      await service.createCollection(1, 5, 'New', false, ctx);
+
+      // A bare `conventions: { connect: { id: 5 } }` would take over join
+      // row #5 (some other convention's link) instead.
+      expect(mockCtx.prisma.collection.create).toHaveBeenCalledWith({
+        data: {
+          name: 'New',
+          organizationId: 1,
+          allowWinning: false,
+          conventions: {
+            create: { convention: { connect: { id: 5 } } },
+          },
+        },
+      });
+    });
+
+    it('links no convention when none is given', async () => {
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+
+      await service.createCollection(1, undefined, 'New', false, ctx);
+
+      const args = mockCtx.prisma.collection.create.mock.calls[0][0] as any;
+      expect(args.data.conventions).toBeUndefined();
+    });
+
     it('rejects when the create throws', async () => {
       mockCtx.prisma.collection.create.mockImplementation(() => {
         throw new Error('db error');
@@ -593,6 +626,7 @@ describe('CollectionService', () => {
       } as any);
       mockCtx.prisma.collection.findUnique.mockResolvedValue({
         id: 1,
+        organizationId: 1,
         allowWinning: true,
       } as any);
       mockCtx.prisma.copy.create.mockResolvedValue({ id: 1, gameId: 1 } as any);
@@ -634,6 +668,7 @@ describe('CollectionService', () => {
     it('keeps importing when a single copy fails to create', async () => {
       mockCtx.prisma.collection.findUnique.mockResolvedValue({
         id: 1,
+        organizationId: 1,
         allowWinning: false,
       } as any);
       jest
@@ -655,6 +690,7 @@ describe('CollectionService', () => {
     it('continues when updating the game maxPlayers fails', async () => {
       mockCtx.prisma.collection.findUnique.mockResolvedValue({
         id: 1,
+        organizationId: 1,
         allowWinning: false,
       } as any);
       jest
@@ -686,5 +722,32 @@ describe('CollectionService', () => {
         service.uploadCopies(1, 1, Buffer.from('test title,1,4'), ctx),
       ).rejects.toThrow('db error');
     });
+
+    it.each([
+      ['is missing', null, NotFoundException],
+      [
+        'belongs to another org',
+        { id: 1, organizationId: 2, archived: false },
+        ForbiddenException,
+      ],
+      [
+        'is archived',
+        { id: 1, organizationId: 1, archived: true },
+        BadRequestException,
+      ],
+    ])(
+      'imports nothing when the collection %s',
+      async (_, collection, expected) => {
+        mockCtx.prisma.collection.findUnique.mockResolvedValue(
+          collection as any,
+        );
+        const createCopy = jest.spyOn(service['copyService'], 'createCopy');
+
+        await expect(
+          service.uploadCopies(1, 1, Buffer.from('test title,1,4'), ctx),
+        ).rejects.toBeInstanceOf(expected);
+        expect(createCopy).not.toHaveBeenCalled();
+      },
+    );
   });
 });

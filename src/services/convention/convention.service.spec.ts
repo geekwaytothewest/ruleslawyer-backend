@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConventionService } from './convention.service';
 import { MockContext, Context, createMockContext } from '../prisma/context';
@@ -1031,6 +1031,12 @@ describe('ConventionService', () => {
 
   describe('attachCollection', () => {
     it('should link a collection to a convention', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        organizationId: 7,
+      } as any);
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 7,
+      } as any);
       mockCtx.prisma.conventionCollections.create.mockResolvedValue({
         conventionId: 1,
         collectionId: 2,
@@ -1042,6 +1048,41 @@ describe('ConventionService', () => {
       expect(mockCtx.prisma.conventionCollections.create).toHaveBeenCalledWith({
         data: { collectionId: 2, conventionId: 1 },
       });
+    });
+
+    it("refuses to link another org's collection", async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        organizationId: 7,
+      } as any);
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 8,
+      } as any);
+
+      await expect(service.attachCollection(1, 2, ctx)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(
+        mockCtx.prisma.conventionCollections.create,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['convention', 'convention'],
+      ['collection', 'collection'],
+    ] as const)('refuses when the %s does not exist', async (_, missing) => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue(
+        (missing === 'convention' ? null : { organizationId: 7 }) as any,
+      );
+      mockCtx.prisma.collection.findUnique.mockResolvedValue(
+        (missing === 'collection' ? null : { organizationId: 7 }) as any,
+      );
+
+      await expect(service.attachCollection(1, 2, ctx)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(
+        mockCtx.prisma.conventionCollections.create,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -1147,6 +1188,12 @@ describe('ConventionService', () => {
     });
 
     it('attachCollection rejects when the create throws', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 1,
+      } as any);
       mockCtx.prisma.conventionCollections.create.mockImplementation(
         boom as any,
       );
