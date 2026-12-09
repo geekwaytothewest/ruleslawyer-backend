@@ -56,6 +56,8 @@ On startup the backend container automatically runs Prisma migrations and seeds 
 | Ruleslawyer dashboard | http://localhost:8084              |
 | Database (Postgres) | localhost:5432                     |
 
+The local database runs Postgres 17, matching production. If the `ruleslawyer-db` container exits with "database files are incompatible with server", its volume was created by an older Postgres version. Either remove it (`docker rm -f ruleslawyer-db && docker volume rm ruleslawyer-db`) and let the backend re-run migrations, or, to keep the data, dump it with the old image first and load the dump into the new one.
+
 ## Using compose profiles
 
 Boot only the services you need with one or more profiles.

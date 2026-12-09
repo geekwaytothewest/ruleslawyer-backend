@@ -72,9 +72,16 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
    [`../AUTHORIZATION.md`](../AUTHORIZATION.md).
 4. **Network/Wi‑Fi.** All stations can reach the public API host over the venue
    network. Verify from each station type, not just one.
-5. **Barcode scanners** are paired/configured and tested against the librarian
+5. **API rate limiting is set up for the venue.** Most attendees share the
+   venue's few public IP addresses, so they need the higher venue limit. Get
+   the public IP of every venue network that stations or attendees will use
+   (ask venue IT, or connect to each network and check a "what's my IP" site).
+   Add them to `waf.venueCidrs` in `ruleslawyer-infra`, check the WAF logs for
+   false positives, then set `waf.action` to `'block'` and deploy. See the WAF
+   note in the infra README.
+6. **Barcode scanners** are paired/configured and tested against the librarian
    app (scan a known game and confirm it resolves).
-6. **Game library is loaded** — copies and barcodes for the convention's games
+7. **Game library is loaded** — copies and barcodes for the convention's games
    are in the system and match the physical barcodes on the boxes.
 
 ## Per-station setup steps
