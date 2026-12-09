@@ -81,7 +81,7 @@ services:
 
   postgres:
     profiles: ['backend', 'db', 'ruleslawyer', 'all']
-    image: postgres:14.9
+    image: postgres:17
     container_name: ruleslawyer-db
     restart: always
     ports:
