@@ -37,6 +37,11 @@ export class CollectionWriteGuard implements CanActivate {
     }
 
     const collection = await this.collectionService.collection(colId, this.ctx);
+
+    if (!collection) {
+      return false;
+    }
+
     const orgId = collection?.organizationId;
 
     if (collection.archived) {

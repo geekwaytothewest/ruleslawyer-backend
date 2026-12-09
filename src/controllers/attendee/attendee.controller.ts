@@ -1,4 +1,13 @@
-import { Controller, Get, Param, UseGuards, Body, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Put,
+  UseGuards,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import { Attendee as AttendeeModel, Prisma } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
@@ -7,8 +16,10 @@ import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { AttendeeGuard } from '../../guards/attendee/attendee.guard';
+import { AttendeeWriteGuard } from '../../guards/attendee/attendee-write.guard';
 import { AttendeeEntity } from '../../common/entities/attendee.entity';
 import { PronounsEntity } from '../../common/entities/pronouns.entity';
+import { UpdateAttendeeDto } from './dto/update-attendee.dto';
 
 @ApiTags('users')
 @ApiBearerAuth('jwt')
@@ -39,19 +50,47 @@ export class AttendeeController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, AttendeeGuard)
+  @UseGuards(JwtAuthGuard, AttendeeWriteGuard)
+  // Reject (not just strip) unknown properties, so a nested Prisma write such
+  // as `copies: { connect }` fails loudly instead of being silently ignored.
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOkResponse({ type: AttendeeEntity })
   @Put(':id')
   async updateAttendee(
     @Param('id') id: string,
-    @Body() data: Prisma.AttendeeUpdateInput,
+    @Body() data: UpdateAttendeeDto,
   ): Promise<AttendeeModel | null> {
+    // Map field by field rather than passing the DTO through, so nothing
+    // beyond these scalars can ever reach Prisma from this route.
+    const update: Prisma.AttendeeUpdateInput = {
+      badgeName: data.badgeName,
+      badgeFirstName: data.badgeFirstName,
+      badgeLastName: data.badgeLastName,
+      legalName: data.legalName,
+      badgeNumber: data.badgeNumber,
+      barcode: data.barcode,
+      email: data.email === '' ? null : data.email,
+    };
+
+    if (data.pronounsId !== undefined) {
+      update.pronouns =
+        data.pronounsId === null
+          ? { disconnect: true }
+          : { connect: { id: data.pronounsId } };
+    }
+
     return this.attendeeService.updateAttendee(
       {
         where: {
           id: Number(id),
         },
-        data: data,
+        data: update,
       },
       this.ctx,
     );

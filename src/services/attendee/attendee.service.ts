@@ -173,8 +173,10 @@ export class AttendeeService {
       fromBadgeNumber: string;
       newBadgeFirstName: string;
       newBadgeLastName: string;
-      newBadgePronouns: string;
-      newBadgeEmail: string;
+      // Free-text pronouns to connectOrCreate. Not exposed over HTTP (it would
+      // let callers create arbitrary Pronouns rows); kept for internal callers.
+      newBadgePronouns?: string;
+      newBadgeEmail: string | null;
       newBadgeName: string;
       newBadgeLegalName: string;
       newBadgePronounsId: number | null;

@@ -1,10 +1,17 @@
-import { ConflictException, Injectable, StreamableFile } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  StreamableFile,
+} from '@nestjs/common';
 import { Convention, Prisma } from '@prisma/client';
 import { AttendeeService } from '../attendee/attendee.service';
 import { TabletopeventsService } from '../tabletopevents/tabletopevents.service';
 import { Context } from '../prisma/context';
 import { CheckOutService } from '../check-out/check-out.service';
 import { stringify } from 'csv-stringify';
+import { csvFormulaSafeOptions } from '../../utils/csv-safe';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { parse } from 'csv-parse';
 import { generateRegistrationCode } from '../../utils/registration-code';
@@ -93,6 +100,57 @@ export class ConventionService {
     } catch (ex) {
       return Promise.reject(ex);
     }
+  }
+
+  /**
+   * Ensures a convention type belongs to the given organization. Without this,
+   * an org (or convention) admin could attach another org's type, and with it
+   * that org's branding, to their own convention.
+   */
+  async assertConventionTypeInOrganization(
+    conventionTypeId: number,
+    organizationId: number,
+    ctx: Context,
+  ): Promise<void> {
+    const type = await ctx.prisma.conventionType.findUnique({
+      where: { id: conventionTypeId },
+      select: { organizationId: true },
+    });
+
+    if (!type || type.organizationId !== organizationId) {
+      throw new BadRequestException('invalid convention type');
+    }
+  }
+
+  /**
+   * Validates a convention update against the convention's current
+   * organization before applying it.
+   */
+  async updateConventionForOrganization(
+    id: number,
+    data: Prisma.ConventionUpdateInput,
+    ctx: Context,
+  ): Promise<Convention> {
+    const existing = await ctx.prisma.convention.findUnique({
+      where: { id },
+      select: { organizationId: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('convention not found');
+    }
+
+    const typeId = (data.type as { connect?: { id?: number } } | undefined)
+      ?.connect?.id;
+    if (typeId !== undefined) {
+      await this.assertConventionTypeInOrganization(
+        typeId,
+        existing.organizationId,
+        ctx,
+      );
+    }
+
+    return this.updateConvention(id, data, ctx);
   }
 
   async updateConvention(
@@ -470,7 +528,7 @@ export class ConventionService {
             QRCodeURL: 'https://library.geekway.com/qr/' + a.registrationCode,
           };
         }),
-        { header: true },
+        { header: true, ...csvFormulaSafeOptions },
       )) {
         chunks.push(Buffer.from(chunk));
       }

@@ -122,6 +122,9 @@ describe('OrganizationController', () => {
 
       mockCtx.prisma.convention.create.mockResolvedValue(convention);
       mockCtx.prisma.organization.findUnique.mockResolvedValue(organization);
+      mockCtx.prisma.conventionType.findUnique.mockResolvedValue({
+        organizationId: 1,
+      } as any);
 
       const con = await controller.createConvention(
         {
@@ -138,6 +141,31 @@ describe('OrganizationController', () => {
       );
 
       expect(con.name).toBe('Geekway to the Testing');
+      expect(mockCtx.prisma.convention.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          organization: { connect: { id: 1 } },
+          type: { connect: { id: 1 } },
+        }),
+      });
+    });
+
+    it("should reject another organization's convention type", async () => {
+      mockCtx.prisma.conventionType.findUnique.mockResolvedValue({
+        organizationId: 2,
+      } as any);
+
+      await expect(
+        controller.createConvention(
+          {
+            name: 'Geekway to the Testing',
+            type: { connect: { id: 7 } },
+            startDate: new Date().toISOString(),
+            endDate: new Date().toISOString(),
+          },
+          1,
+        ),
+      ).rejects.toThrow('invalid convention type');
+      expect(mockCtx.prisma.convention.create).not.toHaveBeenCalled();
     });
   });
 
@@ -250,7 +278,9 @@ describe('OrganizationController', () => {
 
       const req = ctx.switchToHttp().getRequest() as fastify.FastifyRequest;
 
-      expect(controller.importCollection(req, 1)).rejects.toBe('missing file');
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
+        'missing file',
+      );
     });
 
     it('should missing name', async () => {
@@ -268,7 +298,9 @@ describe('OrganizationController', () => {
 
       const req = ctx.switchToHttp().getRequest() as fastify.FastifyRequest;
 
-      expect(controller.importCollection(req, 1)).rejects.toBe('missing name');
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
+        'missing name',
+      );
     });
 
     it('should invalid type', async () => {
@@ -289,7 +321,9 @@ describe('OrganizationController', () => {
 
       const req = ctx.switchToHttp().getRequest() as fastify.FastifyRequest;
 
-      expect(controller.importCollection(req, 1)).rejects.toBe('invalid type');
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
+        'invalid type',
+      );
     });
 
     it('should missing convention id', async () => {
@@ -312,7 +346,7 @@ describe('OrganizationController', () => {
 
       const req = ctx.switchToHttp().getRequest() as fastify.FastifyRequest;
 
-      expect(controller.importCollection(req, 1)).rejects.toBe(
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
         'missing convention id',
       );
     });
@@ -356,7 +390,7 @@ describe('OrganizationController', () => {
         archived: false,
       });
 
-      expect(controller.importCollection(req, 1)).rejects.toBe(
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
         'invalid csv file',
       );
     });
@@ -426,9 +460,9 @@ describe('OrganizationController', () => {
     it('should call check out copy', async () => {
       mockCtx.prisma.copy.findUnique.mockResolvedValue(null);
 
-      expect(
+      await expect(
         controller.checkOutCopy(1, 1, 1, '*000001*', '1', { userId: 1 }),
-      ).rejects.toBe('copy not found');
+      ).rejects.toThrow('copy not found');
     });
   });
 
@@ -436,7 +470,7 @@ describe('OrganizationController', () => {
     it('should call check in copy', async () => {
       mockCtx.prisma.copy.findUnique.mockResolvedValue(null);
 
-      expect(controller.checkInCopy(1, 1, 1, '*000001*')).rejects.toBe(
+      await expect(controller.checkInCopy(1, 1, 1, '*000001*')).rejects.toThrow(
         'copy not found',
       );
     });
@@ -467,8 +501,8 @@ describe('OrganizationController', () => {
     it('should call submit', async () => {
       mockCtx.prisma.checkOut.findUnique.mockResolvedValue(null);
 
-      expect(controller.submitPrizeEntry(1, 1, 1, 1, [])).rejects.toBe(
-        'not checked in',
+      await expect(controller.submitPrizeEntry(1, 1, 1, 1, [])).rejects.toThrow(
+        'checkout not found',
       );
     });
   });

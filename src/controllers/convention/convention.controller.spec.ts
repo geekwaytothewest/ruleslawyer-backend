@@ -5,7 +5,15 @@ import {
   MockContext,
   createMockContext,
 } from '../../services/prisma/context';
-import { BadGatewayException, ExecutionContext } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ExecutionContext,
+  ValidationPipe,
+} from '@nestjs/common';
+import { UpdateConventionDto } from './dto/update-convention.dto';
+import { CreateAttendeeDto } from './dto/create-attendee.dto';
+import { TransferBadgeDto } from './dto/transfer-badge.dto';
+import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { createMock } from '@golevelup/ts-jest';
 import fastify = require('fastify');
 import { ConventionModule } from '../../modules/convention/convention.module';
@@ -176,6 +184,9 @@ describe('ConventionController', () => {
         tteConventionId: 'fake id',
       };
 
+      mockCtx.prisma.convention.findUnique.mockResolvedValueOnce({
+        organizationId: 1,
+      } as any);
       mockCtx.prisma.convention.update.mockResolvedValueOnce(convention);
 
       const updatedConvention = await controller.updateConvention(1, {
@@ -183,6 +194,73 @@ describe('ConventionController', () => {
       });
 
       expect(updatedConvention.name).toBe('Geekway to the Testing Again');
+    });
+
+    it('should allow a convention type from the same organization', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValueOnce({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.conventionType.findUnique.mockResolvedValueOnce({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.convention.update.mockResolvedValueOnce({ id: 1 } as any);
+
+      await controller.updateConvention(1, { type: { connect: { id: 5 } } });
+
+      expect(mockCtx.prisma.conventionType.findUnique).toHaveBeenCalledWith({
+        where: { id: 5 },
+        select: { organizationId: true },
+      });
+      expect(mockCtx.prisma.convention.update).toHaveBeenCalled();
+    });
+
+    it("should reject another organization's convention type", async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValueOnce({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.conventionType.findUnique.mockResolvedValueOnce({
+        organizationId: 2,
+      } as any);
+
+      await expect(
+        controller.updateConvention(1, { type: { connect: { id: 5 } } }),
+      ).rejects.toThrow('invalid convention type');
+      expect(mockCtx.prisma.convention.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject a convention type that does not exist', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValueOnce({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.conventionType.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        controller.updateConvention(1, { type: { connect: { id: 5 } } }),
+      ).rejects.toThrow('invalid convention type');
+      expect(mockCtx.prisma.convention.update).not.toHaveBeenCalled();
+    });
+
+    it('should 404 when the convention does not exist', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        controller.updateConvention(1, { name: 'x' }),
+      ).rejects.toThrow('convention not found');
+      expect(mockCtx.prisma.convention.update).not.toHaveBeenCalled();
+    });
+
+    it('should strip organization from the body', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      const dto = await pipe.transform(
+        {
+          name: 'Moved',
+          organization: { connect: { id: 2 } },
+        },
+        { type: 'body', metatype: UpdateConventionDto },
+      );
+
+      expect(dto).toEqual({ name: 'Moved' });
+      expect(dto).not.toHaveProperty('organization');
     });
   });
 
@@ -275,7 +353,6 @@ describe('ConventionController', () => {
         convention: {
           connect: { id: 1 },
         },
-        user: undefined,
         tteBadgeNumber: 1,
         email: 'test@geekway.com',
       });
@@ -307,7 +384,7 @@ describe('ConventionController', () => {
         lostBadge: false,
       });
 
-      expect(
+      await expect(
         controller.createAttendee(1, {
           badgeName: 'asdf',
           badgeFirstName: 'asdf',
@@ -318,11 +395,32 @@ describe('ConventionController', () => {
           convention: {
             connect: { id: 2 },
           },
-          user: undefined,
           tteBadgeNumber: 1,
           email: 'test@geekway.com',
         }),
-      ).rejects.toBe('convention id mismatch');
+      ).rejects.toThrow('convention id mismatch');
+    });
+
+    it('should strip user and badgeType connects from the body', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      const dto = await pipe.transform(
+        {
+          convention: { connect: { id: 1 } },
+          badgeName: 'asdf',
+          badgeFirstName: 'asdf',
+          badgeLastName: 'asdf',
+          legalName: 'asdf',
+          badgeNumber: '1',
+          barcode: '*000001*',
+          user: { connect: { id: 99 } },
+          badgeType: { connect: { id: 99 } },
+        },
+        { type: 'body', metatype: CreateAttendeeDto },
+      );
+
+      expect(dto).not.toHaveProperty('user');
+      expect(dto).not.toHaveProperty('badgeType');
+      expect(dto.badgeNumber).toBe('1');
     });
   });
 
@@ -401,7 +499,7 @@ describe('ConventionController', () => {
 
       const req = execCtx.switchToHttp().getRequest() as fastify.FastifyRequest;
 
-      await expect(controller.importAttendeesCSV(req, 1)).rejects.toBe(
+      await expect(controller.importAttendeesCSV(req, 1)).rejects.toThrow(
         'missing file',
       );
     });
@@ -459,6 +557,128 @@ describe('ConventionController', () => {
       const result = await controller.detachCollection(1, 2);
 
       expect(result.collectionId).toBe(2);
+    });
+  });
+
+  describe('transferBadge', () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    const validate = (body: any) =>
+      pipe.transform(body, { type: 'body', metatype: TransferBadgeDto });
+    const dashboardBody = {
+      fromBadgeNumber: '101',
+      newBadgeName: 'Grace Hopper',
+      newBadgeFirstName: '',
+      newBadgeLastName: '',
+      newBadgeLegalName: '',
+      newBadgePronounsId: null,
+      newBadgeEmail: null,
+    };
+
+    it('accepts the dashboard payload', async () => {
+      await expect(validate(dashboardBody)).resolves.toMatchObject(
+        dashboardBody,
+      );
+    });
+
+    it('coerces a numeric badge number to a string', async () => {
+      const dto = await validate({ ...dashboardBody, fromBadgeNumber: 101 });
+      expect(dto.fromBadgeNumber).toBe('101');
+    });
+
+    it('accepts an empty email string', async () => {
+      await expect(
+        validate({ ...dashboardBody, newBadgeEmail: '' }),
+      ).resolves.toBeDefined();
+    });
+
+    it.each([
+      ['an invalid email', { newBadgeEmail: 'not-an-email' }],
+      ['a non-integer pronouns id', { newBadgePronounsId: 'he/him' }],
+      ['a missing badge number', { fromBadgeNumber: undefined }],
+      ['an empty badge number', { fromBadgeNumber: '' }],
+      ['an object badge number', { fromBadgeNumber: { not: '1' } }],
+      ['a non-string name', { newBadgeName: 5 }],
+      ['free-text pronouns', { newBadgePronouns: 'custom' }],
+      ['an unknown field', { userId: 1 }],
+    ])('rejects %s', async (_label, patch) => {
+      await expect(validate({ ...dashboardBody, ...patch })).rejects.toThrow();
+    });
+
+    it('maps fields, nulls an empty email, and disconnects the user', async () => {
+      mockCtx.prisma.attendee.update.mockResolvedValueOnce({ id: 1 } as any);
+
+      await controller.transferBadge('3', {
+        ...dashboardBody,
+        newBadgeEmail: '',
+        newBadgePronounsId: 4,
+      });
+
+      expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+        where: {
+          conventionId_badgeNumber: { conventionId: 3, badgeNumber: '101' },
+        },
+        data: {
+          badgeFirstName: '',
+          badgeLastName: '',
+          legalName: '',
+          badgeName: 'Grace Hopper',
+          email: null,
+          pronouns: { connect: { id: 4 } },
+          user: { disconnect: true },
+        },
+      });
+    });
+
+    it('falls back to Prefer Not To Say without a pronouns id', async () => {
+      mockCtx.prisma.attendee.update.mockResolvedValueOnce({ id: 1 } as any);
+
+      await controller.transferBadge('3', dashboardBody);
+
+      const call = mockCtx.prisma.attendee.update.mock.calls[0][0] as any;
+      expect(call.data.pronouns.connectOrCreate.where).toEqual({
+        pronouns: 'Prefer Not To Say',
+      });
+    });
+  });
+
+  describe('replaceBadge', () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    const validate = (body: any) =>
+      pipe.transform(body, { type: 'body', metatype: ReplaceBadgeDto });
+
+    it('coerces the numeric dashboard payload to strings', async () => {
+      await expect(
+        validate({ fromBadgeNumber: 101, toBadgeNumber: 202 }),
+      ).resolves.toEqual({ fromBadgeNumber: '101', toBadgeNumber: '202' });
+    });
+
+    it('accepts string badge numbers', async () => {
+      await expect(
+        validate({ fromBadgeNumber: '101', toBadgeNumber: '202' }),
+      ).resolves.toEqual({ fromBadgeNumber: '101', toBadgeNumber: '202' });
+    });
+
+    it.each([
+      ['a missing toBadgeNumber', { fromBadgeNumber: '101' }],
+      ['an empty badge number', { fromBadgeNumber: '', toBadgeNumber: '2' }],
+      [
+        'an object badge number',
+        { fromBadgeNumber: { in: ['1'] }, toBadgeNumber: '2' },
+      ],
+      [
+        'an unknown field',
+        { fromBadgeNumber: '1', toBadgeNumber: '2', conventionId: 9 },
+      ],
+    ])('rejects %s', async (_label, body) => {
+      await expect(validate(body)).rejects.toThrow();
     });
   });
 });

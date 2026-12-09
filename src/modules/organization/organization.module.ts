@@ -14,7 +14,7 @@ import { GameModule } from '../game/game.module';
 @Module({
   imports: [
     HttpModule,
-    UserOrganizationPermissionsModule,
+    forwardRef(() => UserOrganizationPermissionsModule),
     forwardRef(() => ConventionModule),
     forwardRef(() => CollectionModule),
     CheckOutModule,

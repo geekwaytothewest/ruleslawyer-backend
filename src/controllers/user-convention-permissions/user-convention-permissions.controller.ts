@@ -180,8 +180,11 @@ export class UserConventionPermissionsController {
   @UseGuards(JwtAuthGuard, OrganizationAdminGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: UserConventionPermissionsEntity })
-  @Post('convention/:id/addUser')
-  async addUser(@Param('id') id: string, @Body() body: AddUserToConventionDto) {
+  @Post('convention/:conId/addUser')
+  async addUser(
+    @Param('conId') id: string,
+    @Body() body: AddUserToConventionDto,
+  ) {
     return await this.conventionService.addUserByEmail(
       Number(id),
       body.email,

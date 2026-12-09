@@ -1,4 +1,11 @@
-import { Injectable, Put, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { parse } from 'csv-parse';
 import { Context } from '../prisma/context';
 import { Collection, Copy, Prisma } from '@prisma/client';
@@ -280,7 +287,7 @@ export class CollectionService {
         this.logger.log(`Importing collection for orgId=${orgId}`);
         if (!fields?.name) {
           this.logger.error(`Missing name, ${JSON.stringify(fields)}`);
-          return reject('missing name');
+          return reject(new BadRequestException('missing name'));
         }
 
         if (fields?.type !== undefined) {
@@ -292,14 +299,14 @@ export class CollectionService {
             this.logger.error(
               `Invalid collection type, ${JSON.stringify(fields)}`,
             );
-            return reject('invalid type');
+            return reject(new BadRequestException('invalid type'));
           }
 
           if (!fields?.conventionId) {
             this.logger.error(
               `Missing conventionId, ${JSON.stringify(fields)}`,
             );
-            return reject('missing convention id');
+            return reject(new BadRequestException('missing convention id'));
           }
         }
 
@@ -324,7 +331,11 @@ export class CollectionService {
                 this.logger.error(
                   `Failed to import collection for orgId=${orgId}; a collection already exists with that name`,
                 );
-                return reject('a collection already exists with that name');
+                return reject(
+                  new ConflictException(
+                    'a collection already exists with that name',
+                  ),
+                );
             }
           }
 
@@ -338,7 +349,9 @@ export class CollectionService {
           this.logger.error(
             `Attempted to create collection for orgId=${orgId}; creation failed`,
           );
-          return reject('could not create collection');
+          return reject(
+            new InternalServerErrorException('could not create collection'),
+          );
         }
 
         this.logger.log(
@@ -431,7 +444,7 @@ export class CollectionService {
         parse(csvData, { delimiter: ',' }, async (error, records) => {
           if (error) {
             this.logger.error(`csv could not be parsed`);
-            return reject('invalid csv file');
+            return reject(new BadRequestException('invalid csv file'));
           }
 
           for (const r of records) {

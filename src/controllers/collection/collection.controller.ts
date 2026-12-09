@@ -1,17 +1,19 @@
 import {
-  Controller,
-  Param,
-  Get,
-  UseGuards,
-  NotFoundException,
+  BadRequestException,
   Body,
-  Put,
+  ConflictException,
+  Controller,
   Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Put,
   Query,
+  Req,
+  UseGuards,
   UsePipes,
   ValidationPipe,
-  HttpCode,
-  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -31,6 +33,7 @@ import { AttendeeService } from '../../services/attendee/attendee.service';
 import { CollectionWriteGuard } from '../../guards/collection/collection-write.guard';
 import { CheckOutService } from '../../services/check-out/check-out.service';
 import { stringify } from 'csv-stringify/sync';
+import { csvFormulaSafeOptions } from '../../utils/csv-safe';
 import fastify = require('fastify');
 
 @ApiTags('collections')
@@ -122,18 +125,22 @@ export class CollectionController {
     );
 
     if (!collection) {
-      return Promise.reject('Collection not found');
+      return Promise.reject(new NotFoundException('Collection not found'));
     }
 
     if (collection?._count?.copies > 0) {
       return Promise.reject(
-        'Collection still has copies and cannot be deleted.',
+        new ConflictException(
+          'Collection still has copies and cannot be deleted.',
+        ),
       );
     }
 
     if (collection?._count?.conventions > 0) {
       return Promise.reject(
-        'Collection still has conventions and cannot be deleted.',
+        new ConflictException(
+          'Collection still has conventions and cannot be deleted.',
+        ),
       );
     }
 
@@ -153,7 +160,7 @@ export class CollectionController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, CollectionReadGuard)
+  @UseGuards(JwtAuthGuard, CollectionWriteGuard)
   @ApiOkResponse({
     description: 'CSV text of plays plus the collection name.',
     schema: {
@@ -174,18 +181,21 @@ export class CollectionController {
 
     const collName = checkOuts[0].copy?.collection.name;
 
-    const csv = stringify([
-      ['Game', 'Barcode', 'Badge Name', 'Checked Out', 'Checked In'],
-      ...checkOuts.map((co) => {
-        return [
-          co.copy?.game.name,
-          co.copy?.barcodeLabel,
-          co.attendee.badgeName,
-          co.checkOut.toISOString(),
-          co.checkIn?.toISOString() ?? '',
-        ];
-      }),
-    ]);
+    const csv = stringify(
+      [
+        ['Game', 'Barcode', 'Badge Name', 'Checked Out', 'Checked In'],
+        ...checkOuts.map((co) => {
+          return [
+            co.copy?.game.name,
+            co.copy?.barcodeLabel,
+            co.attendee.badgeName,
+            co.checkOut.toISOString(),
+            co.checkIn?.toISOString() ?? '',
+          ];
+        }),
+      ],
+      csvFormulaSafeOptions,
+    );
 
     return {
       csvText: csv,
@@ -208,7 +218,7 @@ export class CollectionController {
     const buffer = await file?.toBuffer();
 
     if (buffer === undefined) {
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
 
     const collection = await this.collectionService.collection(id, this.ctx);

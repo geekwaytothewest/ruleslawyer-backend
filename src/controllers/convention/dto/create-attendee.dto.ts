@@ -49,17 +49,8 @@ export class CreateAttendeeDto {
   @IsString()
   barcode: string;
 
-  @ApiPropertyOptional({ type: ConnectRelationDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ConnectRelationDto)
-  user?: ConnectRelationDto;
-
-  @ApiPropertyOptional({ type: ConnectRelationDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ConnectRelationDto)
-  badgeType?: ConnectRelationDto;
+  // No `user` or `badgeType` connects: a badge is linked to a user only via the
+  // attendee's own claim flow, and badge types aren't set from the dashboard.
 
   @ApiPropertyOptional({ type: ConnectRelationDto })
   @IsOptional()

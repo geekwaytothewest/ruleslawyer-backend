@@ -1,10 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CopyService } from '../copy/copy.service';
 import { Context } from '../prisma/context';
 import { AttendeeService } from '../attendee/attendee.service';
 import { Prisma } from '@prisma/client';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { GameService } from '../game/game.service';
+
+/**
+ * Who is submitting a prize entry, and for which convention.
+ *
+ * - `conventionId`: the convention the caller was authorized for. The checkout
+ *   and every player must belong to it.
+ * - `attendeeUserId`: set when the caller's only authority is the `attendee`
+ *   role. They may then only submit checkouts made on their own badge. Leave it
+ *   undefined for staff (admin / geekGuide / kiosk / org owner / superAdmin).
+ */
+export interface PrizeEntryScope {
+  conventionId: number;
+  attendeeUserId?: number;
+}
 
 @Injectable()
 export class CheckOutService {
@@ -171,14 +192,14 @@ export class CheckOutService {
         this.logger.error(
           `Copy not found with collectionId=${collectionId}, copyBarcode=${copyBarcode}`,
         );
-        return Promise.reject('copy not found');
+        return Promise.reject(new NotFoundException('copy not found'));
       }
 
       if (copy.checkOuts.filter((co) => !co.checkIn).length > 0) {
         this.logger.error(
           `Copy already checked out with collectionId=${collectionId}, copyBarcode=${copyBarcode}`,
         );
-        return Promise.reject('already checked out');
+        return Promise.reject(new ConflictException('already checked out'));
       }
 
       this.logger.log(
@@ -198,7 +219,7 @@ export class CheckOutService {
         this.logger.error(
           `Attendee not found with conventionId=${conventionId}, attendeeBarcode=${attendeeBarcode}`,
         );
-        return Promise.reject('attendee not found');
+        return Promise.reject(new NotFoundException('attendee not found'));
       }
 
       const attendeeCheckouts = attendee.checkOuts.filter((co) => !co.checkIn);
@@ -225,7 +246,9 @@ export class CheckOutService {
           `Attendee with conventionId=${conventionId}, attendeeBarcode=${attendeeBarcode} already has a game checked out. ${checkoutString}`,
         );
         return Promise.reject(
-          `attendee already has a game checked out. ${checkoutString}`,
+          new ConflictException(
+            `attendee already has a game checked out. ${checkoutString}`,
+          ),
         );
       }
 
@@ -266,7 +289,7 @@ export class CheckOutService {
         this.logger.error(
           `Copy not found with collectionId=${collectionId}, copyBarcode=${copyBarcode}`,
         );
-        return Promise.reject('copy not found');
+        return Promise.reject(new NotFoundException('copy not found'));
       }
       this.logger.log(
         `Copy found with collectionId=${collectionId}, copyBarcode=${copyBarcode}, copyId=${copy.id}`,
@@ -278,7 +301,7 @@ export class CheckOutService {
         this.logger.error(
           `Copy is already checked in with collectionId=${collectionId}, copyBarcode=${copyBarcode}, copyId=${copy.id}`,
         );
-        return Promise.reject('already checked in');
+        return Promise.reject(new ConflictException('already checked in'));
       }
 
       const checkOut = checkOuts[0];
@@ -306,8 +329,10 @@ export class CheckOutService {
     checkOutId: number,
     players: Prisma.PlayerCreateManyInput[],
     ctx: Context,
+    scope: PrizeEntryScope,
   ) {
     try {
+      checkOutId = Number(checkOutId);
       this.logger.log(`Submitting prize entry for checkoutId=${checkOutId}`);
       this.logger.log(`Getting checkout with checkoutId=${checkOutId}`);
       const checkOut = await ctx.prisma.checkOut.findUnique({
@@ -315,6 +340,7 @@ export class CheckOutService {
           id: checkOutId,
         },
         include: {
+          attendee: true,
           copy: {
             include: {
               game: true,
@@ -323,32 +349,55 @@ export class CheckOutService {
         },
       });
 
-      if (!checkOut?.checkIn) {
+      // The checkout must belong to the convention the caller was authorized
+      // for; otherwise any checkout id in any convention/org could be targeted.
+      if (
+        !checkOut ||
+        checkOut.attendee?.conventionId !== Number(scope.conventionId)
+      ) {
+        this.logger.error(
+          `Checkout ${checkOutId} not found in conventionId=${scope.conventionId}`,
+        );
+        return Promise.reject(new NotFoundException('checkout not found'));
+      }
+
+      // Attendee-only callers may only submit plays for their own checkouts.
+      if (
+        scope.attendeeUserId !== undefined &&
+        checkOut.attendee.userId !== scope.attendeeUserId
+      ) {
+        this.logger.error(
+          `User ${scope.attendeeUserId} attempted to submit checkoutId=${checkOutId} belonging to attendeeId=${checkOut.attendeeId}`,
+        );
+        return Promise.reject(new ForbiddenException('not your checkout'));
+      }
+
+      if (!checkOut.checkIn) {
         this.logger.error(
           `Play with checkoutId=${checkOutId} is not checked in`,
         );
-        return Promise.reject('not checked in');
+        return Promise.reject(new ConflictException('not checked in'));
       }
 
       if (checkOut.submitted) {
         this.logger.error(
           `Play with checkoutId=${checkOutId} is already submitted`,
         );
-        return Promise.reject('already submitted');
+        return Promise.reject(new ConflictException('already submitted'));
       }
 
       if (!players.length) {
         this.logger.error(
           `Attempt to submit play with checkoutId=${checkOutId} with no players`,
         );
-        return Promise.reject('no players');
+        return Promise.reject(new BadRequestException('no players'));
       }
 
       if (players.length > (checkOut.copy?.game.maxPlayers ?? 4) + 1) {
         this.logger.error(
           `Attempt to submit play with more players than maxPlayers + 1`,
         );
-        return Promise.reject('too many players');
+        return Promise.reject(new BadRequestException('too many players'));
       }
 
       for (const p of players) {
@@ -358,32 +407,72 @@ export class CheckOutService {
           this.logger.error(
             `Attempt to submit play with checkoutId=${checkOutId} with invalid rating=${p.rating}`,
           );
-          return Promise.reject('invalid rating');
+          return Promise.reject(new BadRequestException('invalid rating'));
         }
       }
 
-      try {
-        this.logger.log(
-          `Creating players for checkoutId=${checkOutId} with ${players?.length} players`,
-        );
-        await ctx.prisma.player.createMany({
-          data: [...players],
-        });
-      } catch ({ name, message }) {
+      // Each Player row is a prize-draw ticket, so one attendee may appear at
+      // most once per play.
+      const attendeeIds = players.map((p) => Number(p.attendeeId));
+      if (new Set(attendeeIds).size !== attendeeIds.length) {
         this.logger.error(
-          `Failed to create players for checkoutId=${checkOutId} with ${players?.length} players`,
+          `Attempt to submit play with checkoutId=${checkOutId} with duplicate players`,
         );
-        return Promise.reject('failed creating players');
+        return Promise.reject(new BadRequestException('duplicate player'));
       }
 
-      this.logger.log(`Updating checkout with checkoutId=${checkOutId}`);
-      return await ctx.prisma.checkOut.update({
+      // Every player must be an attendee of this convention: the P&W picker
+      // keys players by badge number, which is only unique per convention.
+      const validPlayers = await ctx.prisma.attendee.count({
         where: {
-          id: checkOutId,
+          id: { in: attendeeIds },
+          conventionId: Number(scope.conventionId),
         },
-        data: {
-          submitted: true,
-        },
+      });
+      if (validPlayers !== attendeeIds.length) {
+        this.logger.error(
+          `Attempt to submit play with checkoutId=${checkOutId} with players outside conventionId=${scope.conventionId}`,
+        );
+        return Promise.reject(
+          new BadRequestException('player not in convention'),
+        );
+      }
+
+      // Claim the checkout and create the players atomically. The conditional
+      // updateMany is a compare-and-set on `submitted`, so two concurrent
+      // submissions can't both pass the check above and double the entries;
+      // if creating players fails, the claim rolls back and the play can be
+      // resubmitted.
+      return await ctx.prisma.$transaction(async (tx) => {
+        this.logger.log(`Claiming checkout with checkoutId=${checkOutId}`);
+        const claimed = await tx.checkOut.updateMany({
+          where: { id: checkOutId, submitted: false },
+          data: { submitted: true },
+        });
+        if (claimed.count !== 1) {
+          this.logger.error(
+            `Play with checkoutId=${checkOutId} was submitted concurrently`,
+          );
+          return Promise.reject(new ConflictException('already submitted'));
+        }
+
+        try {
+          this.logger.log(
+            `Creating players for checkoutId=${checkOutId} with ${players?.length} players`,
+          );
+          await tx.player.createMany({
+            data: [...players],
+          });
+        } catch {
+          this.logger.error(
+            `Failed to create players for checkoutId=${checkOutId} with ${players?.length} players`,
+          );
+          return Promise.reject(
+            new InternalServerErrorException('failed creating players'),
+          );
+        }
+
+        return await tx.checkOut.findUnique({ where: { id: checkOutId } });
       });
     } catch (ex) {
       this.logger.error(
@@ -393,10 +482,14 @@ export class CheckOutService {
     }
   }
 
-  async getAttendeePrizeEntries(attendeeBadgeNumber: string, ctx: Context) {
+  async getAttendeePrizeEntries(
+    attendeeBadgeNumber: string,
+    ctx: Context,
+    scope: PrizeEntryScope,
+  ) {
     try {
       this.logger.log(
-        `Getting attendee prize entries with attendeeBadgeNumber=${attendeeBadgeNumber}`,
+        `Getting attendee prize entries with attendeeBadgeNumber=${attendeeBadgeNumber}, conventionId=${scope.conventionId}`,
       );
       return await ctx.prisma.checkOut.findMany({
         include: {
@@ -411,8 +504,14 @@ export class CheckOutService {
         where: {
           AND: [
             {
+              // Badge numbers are only unique per convention, and attendee-only
+              // callers may only list their own badge's checkouts.
               attendee: {
                 badgeNumber: attendeeBadgeNumber,
+                conventionId: Number(scope.conventionId),
+                ...(scope.attendeeUserId !== undefined && {
+                  userId: scope.attendeeUserId,
+                }),
               },
             },
             {

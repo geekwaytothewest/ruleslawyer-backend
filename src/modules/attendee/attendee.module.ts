@@ -4,6 +4,7 @@ import { PrismaService } from '../../services/prisma/prisma.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { AttendeeController } from '../../controllers/attendee/attendee.controller';
 import { AttendeeGuard } from '../../guards/attendee/attendee.guard';
+import { AttendeeWriteGuard } from '../../guards/attendee/attendee-write.guard';
 import { CopyModule } from '../copy/copy.module';
 import { ConventionService } from '../../services/convention/convention.service';
 import { OrganizationService } from '../../services/organization/organization.service';
@@ -19,6 +20,7 @@ import { BoardGameGeekService } from '../../services/boardgamegeek/boardgamegeek
     AttendeeService,
     PrismaService,
     AttendeeGuard,
+    AttendeeWriteGuard,
     ConventionService,
     OrganizationService,
     TabletopeventsService,

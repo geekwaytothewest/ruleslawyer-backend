@@ -5,6 +5,8 @@ import {
   Put,
   Param,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
   NotFoundException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
@@ -57,6 +59,16 @@ export class ConventionTypeController {
   }
 
   @UseGuards(JwtAuthGuard, ConventionTypeGuard)
+  // Without this pipe the DTO is only a TypeScript type and the raw body went
+  // straight to Prisma, so nested writes like `convention: { connect }` or
+  // `organization: { connect }` could reach other organizations' data.
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOkResponse({ type: ConventionTypeEntity })
   @Put(':id')
   async updateConventionType(
@@ -66,9 +78,15 @@ export class ConventionTypeController {
     let conventionType: ConventionTypeModel | null = null;
 
     if (!isNaN(Number(id))) {
+      // Map field by field so only these scalars can ever reach Prisma.
       conventionType = await this.conventionTypeService.updateConventionType(
         Number(id),
-        data,
+        {
+          name: data.name,
+          description: data.description,
+          icon: data.icon,
+          content: data.content,
+        },
         this.ctx,
       );
     }

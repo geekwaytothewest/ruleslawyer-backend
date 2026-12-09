@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { CheckOutService } from './check-out.service';
+import { CheckOutService, PrizeEntryScope } from './check-out.service';
 import { Context, MockContext, createMockContext } from '../prisma/context';
 import { CheckOutModule } from '../../modules/check-out/check-out.module';
 import { Prisma } from '@prisma/client';
@@ -138,11 +138,11 @@ describe('CheckOutService', () => {
 
       mockCtx.prisma.copy.findUnique.mockResolvedValue(null);
 
-      expect(
+      await expect(
         service.checkOut(1, '*000002*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
-      ).rejects.toBe('copy not found');
+      ).rejects.toThrow('copy not found');
     });
 
     it('should reject already checked out', async () => {
@@ -205,11 +205,11 @@ describe('CheckOutService', () => {
 
       mockCtx.prisma.copy.findUnique.mockResolvedValue(copy);
 
-      expect(
+      await expect(
         service.checkOut(1, '*00002*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
-      ).rejects.toBe('already checked out');
+      ).rejects.toThrow('already checked out');
     });
 
     it('should reject bad attendee', async () => {
@@ -241,11 +241,11 @@ describe('CheckOutService', () => {
 
       mockCtx.prisma.copy.findUnique.mockResolvedValue(copy);
 
-      expect(
+      await expect(
         service.checkOut(1, '*00002*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
-      ).rejects.toBe('already checked out');
+      ).rejects.toThrow('already checked out');
     });
 
     it('should reject attendee with a checkout', async () => {
@@ -313,7 +313,7 @@ describe('CheckOutService', () => {
         service.checkOut(1, '*00002*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
-      ).rejects.toBe(
+      ).rejects.toThrow(
         'attendee already has a game checked out. Game: undefined, Barcode: 1',
       );
     });
@@ -348,11 +348,11 @@ describe('CheckOutService', () => {
 
       mockCtx.prisma.copy.findUnique.mockResolvedValue(copy);
 
-      expect(
+      await expect(
         service.checkOut(1, '*00002*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
-      ).rejects.toBe('attendee not found');
+      ).rejects.toThrow('attendee not found');
     });
   });
 
@@ -404,7 +404,7 @@ describe('CheckOutService', () => {
     it('should copy not found', async () => {
       mockCtx.prisma.copy.findUnique.mockResolvedValue(null);
 
-      expect(service.checkIn(1, '*000001*', ctx)).rejects.toBe(
+      await expect(service.checkIn(1, '*000001*', ctx)).rejects.toThrow(
         'copy not found',
       );
     });
@@ -429,7 +429,7 @@ describe('CheckOutService', () => {
 
       mockCtx.prisma.copy.findUnique.mockResolvedValue(copy);
 
-      expect(service.checkIn(1, '*000001*', ctx)).rejects.toBe(
+      await expect(service.checkIn(1, '*000001*', ctx)).rejects.toThrow(
         'already checked in',
       );
     });
@@ -474,128 +474,165 @@ describe('CheckOutService', () => {
   });
 
   describe('submitPrizeEntry', () => {
-    it('should fail if not checked in', async () => {
+    const staff: PrizeEntryScope = { conventionId: 1 };
+    const attendee7: PrizeEntryScope = { conventionId: 1, attendeeUserId: 7 };
+
+    const player = (attendeeId: number): Prisma.PlayerCreateManyInput => ({
+      checkOutId: 1,
+      attendeeId,
+      wantToWin: true,
+      rating: 5,
+    });
+
+    // A checked-in, unsubmitted checkout made on attendee 1's badge at
+    // convention 1, which belongs to user 7.
+    const mockCheckOut = (overrides: Record<string, unknown> = {}) =>
       mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
         id: 1,
         attendeeId: 1,
         checkOut: new Date(),
-        checkIn: null,
+        checkIn: new Date(),
         copyId: 1,
         submitted: false,
-      });
+        attendee: { id: 1, conventionId: 1, userId: 7 },
+        copy: { game: { maxPlayers: 4 } },
+        ...overrides,
+      } as any);
 
-      expect(service.submitPrizeEntry(1, [], ctx)).rejects.toBe(
-        'not checked in',
-      );
+    beforeEach(() => {
+      mockCtx.prisma.$transaction.mockImplementation(((fn: any) =>
+        fn(mockCtx.prisma)) as any);
+      mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 1 });
+      mockCtx.prisma.player.createMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('should fail if the checkout does not exist', async () => {
+      mockCtx.prisma.checkOut.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('checkout not found');
+    });
+
+    it('should fail if the checkout belongs to another convention', async () => {
+      mockCheckOut({ attendee: { id: 1, conventionId: 2, userId: 7 } });
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('checkout not found');
+    });
+
+    it("should fail if an attendee submits someone else's checkout", async () => {
+      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: 8 } });
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).rejects.toThrow('not your checkout');
+    });
+
+    it('should fail if an attendee submits an unclaimed badge checkout', async () => {
+      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).rejects.toThrow('not your checkout');
+    });
+
+    it('should fail if not checked in', async () => {
+      mockCheckOut({ checkIn: null });
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('not checked in');
     });
 
     it('should fail if already submitted', async () => {
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: true,
-      });
+      mockCheckOut({ submitted: true });
 
-      expect(service.submitPrizeEntry(1, [], ctx)).rejects.toBe(
-        'already submitted',
-      );
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('already submitted');
     });
 
     it('should fail if no players', async () => {
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: false,
-      });
+      mockCheckOut();
 
-      expect(service.submitPrizeEntry(1, [], ctx)).rejects.toBe('no players');
+      await expect(service.submitPrizeEntry(1, [], ctx, staff)).rejects.toThrow(
+        'no players',
+      );
     });
 
     it('should fail if bad rating', async () => {
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: false,
-      });
+      mockCheckOut();
 
-      const badPlayer: Prisma.PlayerCreateManyInput = {
-        checkOutId: 1,
-        attendeeId: 0,
-        wantToWin: false,
-        rating: 69,
-      };
+      await expect(
+        service.submitPrizeEntry(1, [{ ...player(1), rating: 69 }], ctx, staff),
+      ).rejects.toThrow('invalid rating');
+    });
 
-      expect(service.submitPrizeEntry(1, [badPlayer], ctx)).rejects.toBe(
-        'invalid rating',
-      );
+    it('should fail if a player is listed twice', async () => {
+      mockCheckOut();
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1), player(1)], ctx, staff),
+      ).rejects.toThrow('duplicate player');
+      expect(mockCtx.prisma.player.createMany).not.toHaveBeenCalled();
+    });
+
+    it('should fail if a player is not an attendee of the convention', async () => {
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1), player(2)], ctx, staff),
+      ).rejects.toThrow('player not in convention');
+
+      const args = mockCtx.prisma.attendee.count.mock.calls[0][0] as any;
+      expect(args.where.conventionId).toBe(1);
+      expect(mockCtx.prisma.player.createMany).not.toHaveBeenCalled();
+    });
+
+    it('should fail if another submission claimed the checkout first', async () => {
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+      mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('already submitted');
+      expect(mockCtx.prisma.player.createMany).not.toHaveBeenCalled();
     });
 
     it('should fail if bad players', async () => {
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: false,
-      });
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+      mockCtx.prisma.player.createMany.mockRejectedValue({ count: 0 });
 
-      const badPlayer: Prisma.PlayerCreateManyInput = {
-        checkOutId: 1,
-        attendeeId: 0,
-        wantToWin: false,
-        rating: 5,
-      };
-
-      mockCtx.prisma.player.createMany.mockRejectedValue({
-        count: 0,
-      });
-
-      expect(service.submitPrizeEntry(1, [badPlayer], ctx)).rejects.toBe(
-        'failed creating players',
-      );
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('failed creating players');
     });
 
-    it('should submit a play', async () => {
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: false,
-      });
+    it('should submit a play for staff', async () => {
+      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+      mockCtx.prisma.attendee.count.mockResolvedValue(2);
 
-      const player: Prisma.PlayerCreateManyInput = {
-        checkOutId: 1,
-        attendeeId: 1,
-        wantToWin: false,
-        rating: 5,
-      };
+      await expect(
+        service.submitPrizeEntry(1, [player(1), player(2)], ctx, staff),
+      ).resolves.not.toBeUndefined();
 
-      mockCtx.prisma.player.createMany.mockResolvedValue({
-        count: 1,
-      });
+      const claim = mockCtx.prisma.checkOut.updateMany.mock.calls[0][0] as any;
+      expect(claim.where).toEqual({ id: 1, submitted: false });
+      expect(mockCtx.prisma.player.createMany).toHaveBeenCalled();
+    });
 
-      mockCtx.prisma.checkOut.update.mockResolvedValue({
-        id: 1,
-        attendeeId: 1,
-        checkOut: new Date(),
-        checkIn: new Date(),
-        copyId: 1,
-        submitted: true,
-      });
+    it("should submit a play for an attendee's own checkout", async () => {
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
 
-      expect(service.submitPrizeEntry(1, [player], ctx)).resolves.toBeTruthy();
+      await expect(
+        service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).resolves.not.toBeUndefined();
     });
   });
 
@@ -631,6 +668,7 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: false,
+        attendee: { id: 1, conventionId: 1, userId: 7 },
         copy: { game: { maxPlayers: 2 } },
       } as any);
 
@@ -641,9 +679,9 @@ describe('CheckOutService', () => {
         { checkOutId: 1, attendeeId: 4, wantToWin: false, rating: 5 },
       ];
 
-      expect(service.submitPrizeEntry(1, players, ctx)).rejects.toBe(
-        'too many players',
-      );
+      await expect(
+        service.submitPrizeEntry(1, players, ctx, { conventionId: 1 }),
+      ).rejects.toThrow('too many players');
     });
   });
 
@@ -660,9 +698,31 @@ describe('CheckOutService', () => {
         },
       ]);
 
-      expect(
-        service.getAttendeePrizeEntries('2410001', ctx),
+      await expect(
+        service.getAttendeePrizeEntries('2410001', ctx, { conventionId: 1 }),
       ).resolves.toBeTruthy();
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where.AND[0].attendee).toEqual({
+        badgeNumber: '2410001',
+        conventionId: 1,
+      });
+    });
+
+    it('limits attendee-only callers to their own badge', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      await service.getAttendeePrizeEntries('2410001', ctx, {
+        conventionId: 1,
+        attendeeUserId: 7,
+      });
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where.AND[0].attendee).toEqual({
+        badgeNumber: '2410001',
+        conventionId: 1,
+        userId: 7,
+      });
     });
   });
 
@@ -702,7 +762,7 @@ describe('CheckOutService', () => {
     it('getAttendeePrizeEntries rejects when the query throws', async () => {
       mockCtx.prisma.checkOut.findMany.mockImplementation(boom as any);
       await expect(
-        service.getAttendeePrizeEntries('2410001', ctx),
+        service.getAttendeePrizeEntries('2410001', ctx, { conventionId: 1 }),
       ).rejects.toThrow('db error');
     });
 
@@ -728,9 +788,9 @@ describe('CheckOutService', () => {
       mockCtx.prisma.checkOut.findUnique.mockRejectedValue(
         new Error('db error'),
       );
-      await expect(service.submitPrizeEntry(1, [], ctx)).rejects.toThrow(
-        'db error',
-      );
+      await expect(
+        service.submitPrizeEntry(1, [], ctx, { conventionId: 1 }),
+      ).rejects.toThrow('db error');
     });
   });
 });
