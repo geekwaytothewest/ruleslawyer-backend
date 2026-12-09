@@ -34,6 +34,7 @@ import { UpdateGameDto } from './dto/update-game.dto';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleExpensive } from '../../guards/auth/rate-limit';
 import { SuperAdminGuard } from '../../guards/superAdmin/superAdmin.guard';
 import { Game, Prisma } from '@prisma/client';
 import { GameService } from '../../services/game/game.service';
@@ -462,6 +463,7 @@ export class GameController {
 
   @UseGuards(JwtAuthGuard, OrganizationBggGuard, GameGuard)
   @ApiOkResponse({ type: GameEntity })
+  @ThrottleExpensive()
   @Put(':id/orgId/:orgId/connectBGGByName')
   async connectBGGGameByName(
     @Param('id') id: number,
@@ -490,6 +492,7 @@ export class GameController {
     description:
       'Sync started in the background; progress is in the server logs.',
   })
+  @ThrottleExpensive()
   @Put(':orgId/syncAndConnectGamesWithBGG')
   async syncAndConnectGamesWithBGG(
     @Param('orgId') orgId: number,
@@ -506,6 +509,7 @@ export class GameController {
 
   @UseGuards(JwtAuthGuard, OrganizationBggGuard, GameGuard)
   @ApiOkResponse({ type: GameEntity })
+  @ThrottleExpensive()
   @Put(':id/orgId/:orgId/syncWithBGG')
   async syncBGGGame(
     @Param('id') id: number,

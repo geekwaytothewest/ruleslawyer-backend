@@ -39,6 +39,7 @@ import { PaginatedAttendeesDto } from './dto/paginated-attendees.dto';
 import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
 import { ConventionService } from '../../services/convention/convention.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleExpensive } from '../../guards/auth/rate-limit';
 import { SuperAdminGuard } from '../../guards/superAdmin/superAdmin.guard';
 import { ConventionWriteGuard } from '../../guards/convention/convention-write.guard';
 import { PrismaService } from '../../services/prisma/prisma.service';
@@ -145,6 +146,7 @@ export class ConventionController {
     description:
       'Import started in the background; progress is in the server logs.',
   })
+  @ThrottleExpensive()
   @Post(':id/importAttendeesCSV')
   async importAttendeesCSV(
     @Req() request: fastify.FastifyRequest,
@@ -168,6 +170,7 @@ export class ConventionController {
     description:
       'Import started in the background; progress is in the server logs.',
   })
+  @ThrottleExpensive()
   @Post(':id/syncTabletopEventsAttendees')
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async syncTabletopEventsAttendees(
@@ -199,6 +202,7 @@ export class ConventionController {
   }
 
   @UseGuards(JwtAuthGuard, ConventionAdminGuard)
+  @ThrottleExpensive()
   @Get(':id/exportBadgeFile')
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="badgeFile.csv"')

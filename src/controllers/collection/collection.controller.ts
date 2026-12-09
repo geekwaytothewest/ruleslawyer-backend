@@ -26,6 +26,7 @@ import { CollectionEntity } from '../../common/entities/collection.entity';
 import { CollectionWithRelationsEntity } from '../../common/entities/collection-with-relations.entity';
 import { CollectionService } from '../../services/collection/collection.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleExpensive } from '../../guards/auth/rate-limit';
 import { CollectionReadGuard } from '../../guards/collection/collection-read.guard';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { Context } from '../../services/prisma/context';
@@ -171,6 +172,7 @@ export class CollectionController {
       },
     },
   })
+  @ThrottleExpensive()
   @Get(':id/exportPlays')
   async exportPlaysByCollectionId(@Param('id') collId: number) {
     const checkOuts = await this.checkOutService.getCheckOutsByCollectionId(
@@ -209,6 +211,7 @@ export class CollectionController {
     description:
       'Import started in the background; progress is in the server logs.',
   })
+  @ThrottleExpensive()
   @Put(':id/importCopies')
   async importCopies(
     @Req() request: fastify.FastifyRequest,

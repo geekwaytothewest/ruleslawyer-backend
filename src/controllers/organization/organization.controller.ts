@@ -39,6 +39,7 @@ import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
 import { OrganizationService } from '../../services/organization/organization.service';
 import { ConventionService } from '../../services/convention/convention.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleExpensive } from '../../guards/auth/rate-limit';
 import { ConventionTypeGuard } from '../../guards/convention-type/convention-type.guard';
 import { OrganizationReadGuard } from '../../guards/organization/organization-read.guard';
 import { Context } from '../../services/prisma/context';
@@ -132,6 +133,7 @@ export class OrganizationController {
     isArray: true,
     description: 'The copies created from the imported collection file.',
   })
+  @ThrottleExpensive()
   @Post(':id/col')
   async importCollection(
     @Req() request: fastify.FastifyRequest,

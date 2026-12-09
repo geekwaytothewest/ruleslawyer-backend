@@ -22,6 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ConventionTypeModule } from './modules/convention-type/convention-type.module';
 import { QrModule } from './modules/qr/qr.module';
+import { RateLimitModule } from './modules/rate-limit/rate-limit.module';
 
 const routes = [
   {
@@ -81,6 +82,7 @@ const routes = [
 @Module({
   imports: [
     RouterModule.register(routes),
+    RateLimitModule,
     AuthzModule,
     HttpModule,
     UserOrganizationPermissionsModule,
