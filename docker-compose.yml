@@ -5,6 +5,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # The dev command runs npm as root. The runtime stage has neither.
+      target: builder
     ports:
       - 8080:8080
       - 9229:9229
