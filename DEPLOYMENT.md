@@ -1,17 +1,18 @@
 # Deployment
 
-All Geekway to the West Rules Lawyer services run on **AWS ECS** and are released
-via **GitHub Actions**. This is the canonical release guide for the apps; each
-repo's README links here and lists only its own service names.
+The Geekway to the West Rules Lawyer backend and Next.js frontend run on **AWS
+ECS** and are released via **GitHub Actions**. This is the canonical release guide
+for those two; each repo's README links here and lists only its own service names.
+The three legacy SPAs in `frontends` are static bundles on S3 + CloudFront; see
+that repo's README.
 
 > **Infrastructure is defined and provisioned by the `ruleslawyer-infra` CDK
 > project** — the ECS clusters and services, ECR repos, ALB/routing, RDS, IAM, and
 > every **task definition** (container env vars, secrets, CPU/memory) live there
 > and are its single source of truth. This repo's pipeline only ships a new image;
 > it does not define or provision any of that. To stand up an environment, change
-> runtime env/secrets/sizing, or migrate prod, see `ruleslawyer-infra`:
-> `README.md` (deployment model), `DEPLOYMENT.md` (from-scratch bring-up), and
-> `CUTOVER.md` (migrating the existing hand-built prod).
+> runtime env/secrets/sizing, see `ruleslawyer-infra`: `README.md` (deployment
+> model) and `DEPLOYMENT.md` (from-scratch bring-up).
 
 ## How it works
 
@@ -33,16 +34,10 @@ Changing container env vars or secrets is an **infra change in `ruleslawyer-infr
 
 ## Services
 
-| Repo                           | Workflow                | ECR repo / ECS service   |
-| ------------------------------ | ----------------------- | ------------------------ |
-| `ruleslawyer-backend`          | Build and Deploy        | `ruleslawyer-backend`    |
-| `frontends` (board-game-admin) | Deploy Frontends to ECS | `frontends-admin`        |
-| `frontends` (librarian)        | Deploy Frontends to ECS | `frontends-librarian`    |
-| `frontends` (play-prize-entry) | Deploy Frontends to ECS | `frontends-play-and-win` |
-| `ruleslawyer-frontend`         | Build and Deploy        | `ruleslawyer-frontend`   |
-
-The `frontends` repo has a single **Deploy Frontends to ECS** workflow that fans
-out to all three apps via reusable workflows; the others deploy independently.
+| Repo                   | Workflow         | ECR repo / ECS service |
+| ---------------------- | ---------------- | ---------------------- |
+| `ruleslawyer-backend`  | Build and Deploy | `ruleslawyer-backend`  |
+| `ruleslawyer-frontend` | Build and Deploy | `ruleslawyer-frontend` |
 
 ## Environments
 
@@ -73,8 +68,7 @@ do **not** create it. Before a deploy can succeed:
 ## Running a deploy
 
 1. Open the repo on GitHub → **Actions** tab.
-2. Select the deploy workflow (**Build and Deploy**, or **Deploy Frontends to
-   ECS** for `frontends`).
+2. Select the **Build and Deploy** workflow.
 3. Click **Run workflow**, choose `nonprod` or `prod`, and run it.
 4. The job pushes the image and waits for the ECS service to reach a stable state.
 
@@ -83,10 +77,9 @@ do **not** create it. Before a deploy can succeed:
 - **Runtime config lives in CDK, not here.** Container env vars, secrets, and
   CPU/memory are defined in `ruleslawyer-infra` and are the source of truth. The
   workflow only ships a new image.
-- **Frontend config is baked at build time.** The SPAs and the Next.js dashboard
-  inline their API URL and Auth0 callback/logout URLs as Docker build args (e.g.
-  `NEXT_PUBLIC_API_URL`), so changing them requires a rebuild, not just an infra
-  change.
+- **Some frontend config is baked at build time.** The Next.js dashboard inlines
+  its `NEXT_PUBLIC_*` values (such as `NEXT_PUBLIC_API_URL`) as Docker build args,
+  so changing them requires a rebuild, not just an infra change.
 - **The backend runs migrations on startup** (`prisma migrate deploy` via its
   start command), so no separate migration step is part of the deploy.
 - **Rollback** by re-tagging an earlier image as `latest` in ECR and forcing a new

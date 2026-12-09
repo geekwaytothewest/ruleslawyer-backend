@@ -194,8 +194,8 @@ All three resolve the convention id from `params.id` → `params.conId`.
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `CollectionReadGuard` | [collection/collection-read.guard.ts](src/guards/collection/collection-read.guard.ts) | Collection is `public`; or it's attached to a convention the caller can see; or org owner / org `admin`/`geekGuide`/`readOnly`. Resolves `params.colId`. |
-| `CollectionWriteGuard` | [collection/collection-write.guard.ts](src/guards/collection/collection-write.guard.ts) | Org owner or org `admin`. **Rejects if the collection is `archived`** (this check runs before the super-admin bypass, so archived collections are read-only for everyone). Resolves `params.colId`. |
+| `CollectionReadGuard` | [collection/collection-read.guard.ts](src/guards/collection/collection-read.guard.ts) | Collection is `public`; or it's attached to a convention the caller can see; or org owner / org `admin`/`geekGuide`/`readOnly`. Resolves the collection from `colId`, then `collId`, then `id`. On routes with an `:orgId`, rejects a collection that belongs to another organization. |
+| `CollectionWriteGuard` | [collection/collection-write.guard.ts](src/guards/collection/collection-write.guard.ts) | Org owner or org `admin`. **Rejects if the collection is `archived`** (this check runs before the super-admin bypass, so archived collections are read-only for everyone). Resolves the collection from `colId`, then `collId`, then `id`. On routes with an `:orgId`, rejects a collection that belongs to another organization; this also runs before the super-admin bypass. |
 
 ### Resource guards (org-admin scoped)
 
