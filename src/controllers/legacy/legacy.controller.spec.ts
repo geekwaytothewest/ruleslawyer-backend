@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Reflector } from '@nestjs/core';
 import { LegacyController } from './legacy.controller';
+import { PrizeDrawGuard } from '../../guards/prize-draw/prize-draw.guard';
 import { LegacyModule } from '../../modules/legacy/legacy.module';
 import {
   Context,
@@ -2871,6 +2873,23 @@ describe('LegacyController', () => {
       const response = await controller.checkinCopy(1, 1, '1');
 
       expect(response?.Result.Attendee.Name).toBe('Ada');
+    });
+  });
+
+  // Attendees must not read the full Play & Win plays and games lists.
+  describe('prize draw gate wiring', () => {
+    it.each([
+      'getPlays',
+      'getCollPlays',
+      'getGames',
+      'getGamesByCollectionId',
+      'getGameList',
+    ] as const)('gates %s with PrizeDrawGuard', (method) => {
+      const guards =
+        new Reflector().get('__guards__', LegacyController.prototype[method]) ??
+        [];
+
+      expect(guards).toContain(PrizeDrawGuard);
     });
   });
 });

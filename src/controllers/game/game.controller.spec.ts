@@ -208,6 +208,19 @@ describe('GameController', () => {
       expect(args.where.AND[1].OR).toBeDefined();
     });
 
+    // Regression: full checkout history let attendees count plays per game.
+    it("loads only each copy's latest checkout", async () => {
+      mockCtx.prisma.$transaction.mockResolvedValue([[], 0] as any);
+
+      await controller.getGamesWithCopies({ id: 1 }, '', '', '1', '');
+
+      const args = mockCtx.prisma.game.findMany.mock.calls[0][0] as any;
+      expect(args.include.copies.include.checkOuts).toEqual({
+        orderBy: { checkOut: 'desc' },
+        take: 1,
+      });
+    });
+
     it('should compute skip from the page number and report hasMore', async () => {
       mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 60] as any);
 

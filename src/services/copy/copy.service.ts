@@ -158,10 +158,12 @@ export class CopyService {
   }
 
   /**
-   * Checkouts come back without their borrower. These results reach every org
-   * member and, through GET /game/:id/copies, attendees, and a full attendee
-   * row holds the badge-claim registrationCode, legal name and email. Staff
-   * screens that must show who has a copy use searchCopiesWithBorrowers().
+   * Each copy comes back with only its latest checkout, without the borrower.
+   * These results reach every org member and, through GET /game/:id/copies,
+   * attendees: a full attendee row holds the badge-claim registrationCode,
+   * legal name and email, and full checkout history would let attendees count
+   * plays per game. Staff screens that must show who has a copy use
+   * searchCopiesWithBorrowers().
    */
   async searchCopies(where: Prisma.CopyWhereInput, ctx: Context) {
     try {
@@ -176,7 +178,7 @@ export class CopyService {
             },
           },
           game: true,
-          checkOuts: true,
+          checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
         },
         orderBy: {
           game: {

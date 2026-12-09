@@ -50,10 +50,10 @@ import { OrganizationReadGuard } from '../../guards/organization/organization-re
 import { CopyService } from '../../services/copy/copy.service';
 import { CopyGuard } from '../../guards/copy/copy.guard';
 import { CollectionWriteGuard } from '../../guards/collection/collection-write.guard';
-import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
 import { ConventionWriteGuard } from '../../guards/convention/convention-write.guard';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { CheckOutGuard } from '../../guards/check-out/check-out.guard';
+import { PrizeDrawGuard } from '../../guards/prize-draw/prize-draw.guard';
 import { CheckOutService } from '../../services/check-out/check-out.service';
 import { ConventionService } from '../../services/convention/convention.service';
 import { OrganizationService } from '../../services/organization/organization.service';
@@ -1295,7 +1295,7 @@ export class LegacyController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, ConventionReadGuard)
+  @UseGuards(JwtAuthGuard, PrizeDrawGuard)
   @ApiOkResponse({ type: LegacyResponseDto })
   @Get('org/:orgId/con/:conId/plays')
   async getPlays(@Param('conId') conId: number) {
@@ -1339,7 +1339,7 @@ export class LegacyController {
       },
     };
   }
-  @UseGuards(JwtAuthGuard, ConventionReadGuard)
+  @UseGuards(JwtAuthGuard, PrizeDrawGuard)
   @ApiOkResponse({ type: LegacyResponseDto })
   @Get('org/:orgId/con/:conId/coll/:collId/plays')
   async getCollPlays(
@@ -1498,7 +1498,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PrizeDrawGuard)
   @ApiOkResponse({ type: LegacyResponseDto })
   @Get('org/:orgId/con/:conId/games')
   async getGames(@Param('orgId') orgId: number) {
@@ -1552,7 +1552,7 @@ export class LegacyController {
     };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PrizeDrawGuard)
   @ApiOkResponse({ type: LegacyResponseDto })
   @Get('org/:orgId/con/:conId/coll/:collId/games')
   async getGamesByCollectionId(
@@ -1612,7 +1612,7 @@ export class LegacyController {
 
   //This route is used by the legacy admin app's games page
   //It was renamed to gameList to not interfere with the pnwpicker code which uses 'games' as its route
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PrizeDrawGuard)
   @ApiOkResponse({ type: GameEntity, isArray: true })
   @Get('org/:orgId/con/:conId/gameList')
   async getGameList(@Param('orgId') orgId: number) {
