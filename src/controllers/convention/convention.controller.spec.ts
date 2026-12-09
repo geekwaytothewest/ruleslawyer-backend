@@ -536,6 +536,12 @@ describe('ConventionController', () => {
 
   describe('attachCollection', () => {
     it('should attach a collection to the convention', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 1,
+      } as any);
       mockCtx.prisma.conventionCollections.create.mockResolvedValue({
         conventionId: 1,
         collectionId: 2,

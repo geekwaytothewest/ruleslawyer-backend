@@ -708,4 +708,127 @@ describe('CollectionGuard', () => {
 
     expect(authed2).toBeFalsy();
   });
+
+  describe('collection id resolution and org binding', () => {
+    const ctxFor = (user: any, params: any) =>
+      createMock<ExecutionContext>({
+        getArgByIndex: () => ({ user: { user }, params }),
+      });
+
+    it('write guard checks :colId, not the org in :id', async () => {
+      // org/1/col/50: the caller administers org 1, but collection 50 is
+      // org 2's. The guard must look at collection 50, not collection #1.
+      mockCtx.prisma.collection.findUnique.mockImplementation((async (
+        args: any,
+      ) =>
+        args.where.id === 1
+          ? { id: 1, organizationId: 1, archived: false }
+          : { id: 50, organizationId: 2, archived: false }) as any);
+      mockCtx.prisma.organization.findUnique.mockImplementation((async (
+        args: any,
+      ) =>
+        args.where.id === 1
+          ? { id: 1, ownerId: 9, users: [{ userId: 2, admin: true }] }
+          : { id: 2, ownerId: 9, users: [] }) as any);
+
+      const authed = await writeGuard.canActivate(
+        ctxFor({ id: 2 }, { id: '1', colId: '50' }),
+      );
+
+      expect(authed).toBe(false);
+      expect(mockCtx.prisma.collection.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 50 } }),
+      );
+    });
+
+    it('write guard resolves the legacy :collId param', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        id: 7,
+        organizationId: 1,
+        archived: false,
+      } as any);
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 1,
+        ownerId: 9,
+        users: [{ userId: 2, admin: true }],
+      } as any);
+
+      const authed = await writeGuard.canActivate(
+        ctxFor({ id: 2 }, { orgId: '1', conId: '3', collId: '7' }),
+      );
+
+      expect(authed).toBe(true);
+      expect(mockCtx.prisma.collection.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 7 } }),
+      );
+    });
+
+    it.each([
+      ['an admin of both orgs', { id: 2 }],
+      ['a superAdmin', { id: 2, superAdmin: true }],
+    ])(
+      "write guard rejects another org's collection for %s",
+      async (_, user) => {
+        mockCtx.prisma.collection.findUnique.mockResolvedValue({
+          id: 50,
+          organizationId: 2,
+          archived: false,
+        } as any);
+        // Admin of the collection's org too, so only the org binding denies.
+        mockCtx.prisma.organization.findUnique.mockResolvedValue({
+          id: 2,
+          ownerId: 9,
+          users: [{ userId: 2, admin: true }],
+        } as any);
+
+        const authed = await writeGuard.canActivate(
+          ctxFor(user, { orgId: '1', colId: '50' }),
+        );
+
+        expect(authed).toBe(false);
+      },
+    );
+
+    it('read guard checks :colId, not :id, and binds it to :orgId', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        id: 50,
+        organizationId: 2,
+        public: true,
+      } as any);
+
+      // Public, so readable on its own…
+      expect(
+        await readGuard.canActivate(
+          ctxFor({ id: 2 }, { id: '1', colId: '50' }),
+        ),
+      ).toBe(true);
+      expect(mockCtx.prisma.collection.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 50 } }),
+      );
+
+      // …but not as a collection of org 1.
+      expect(
+        await readGuard.canActivate(
+          ctxFor({ id: 2 }, { orgId: '1', colId: '50' }),
+        ),
+      ).toBe(false);
+    });
+
+    it.each(['abc', '1.5', ''])(
+      'both guards deny a non-integer collection id (%p) without a lookup',
+      async (colId) => {
+        expect(
+          await writeGuard.canActivate(
+            ctxFor({ id: 2, superAdmin: false }, { colId }),
+          ),
+        ).toBe(false);
+        expect(
+          await readGuard.canActivate(
+            ctxFor({ id: 2, superAdmin: false }, { colId }),
+          ),
+        ).toBe(false);
+        expect(mockCtx.prisma.collection.findUnique).not.toHaveBeenCalled();
+      },
+    );
+  });
 });

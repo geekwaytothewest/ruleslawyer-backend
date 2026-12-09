@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   Put,
   UseGuards,
 } from '@nestjs/common';
@@ -234,8 +236,8 @@ export class CollectionService {
           allowWinning: allowWinning,
           ...(conId !== undefined && {
             conventions: {
-              connect: {
-                id: conId,
+              create: {
+                convention: { connect: { id: Number(conId) } },
               },
             },
           }),
@@ -432,12 +434,35 @@ export class CollectionService {
         );
         this.logger.log(`Getting collection with collId=${collId}`);
 
-        // what should happen if there is no collection here?
         const collection = await ctx.prisma.collection.findUnique({
           where: {
             id: Number(collId),
           },
         });
+
+        // Copies and any new games are created in orgId, so the collection
+        // must be one of that org's. The routes' guards check this too, but
+        // this method takes the two ids separately, so it checks them itself.
+        if (!collection) {
+          this.logger.error(`Collection with collId=${collId} not found`);
+          return reject(new NotFoundException('collection not found'));
+        }
+
+        if (collection.organizationId !== Number(orgId)) {
+          this.logger.error(
+            `Collection with collId=${collId} does not belong to orgId=${orgId}`,
+          );
+          return reject(
+            new ForbiddenException(
+              'collection does not belong to this organization',
+            ),
+          );
+        }
+
+        if (collection.archived) {
+          this.logger.error(`Collection with collId=${collId} is archived`);
+          return reject(new BadRequestException('collection is archived'));
+        }
 
         let importCount = 0;
 

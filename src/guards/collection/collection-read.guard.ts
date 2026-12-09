@@ -12,6 +12,7 @@ import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { CollectionService } from '../../services/collection/collection.service';
 import { ConventionService } from '../../services/convention/convention.service';
+import { collectionIdParam } from './collection-id-param';
 
 @Injectable()
 export class CollectionReadGuard implements CanActivate {
@@ -31,8 +32,8 @@ export class CollectionReadGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext) {
-    const user = context.getArgByIndex(0).user?.user;
-    let colId = context.getArgByIndex(0).params?.id;
+    const request = context.getArgByIndex(0);
+    const user = request?.user?.user;
 
     if (!user) {
       return false;
@@ -42,11 +43,9 @@ export class CollectionReadGuard implements CanActivate {
       return true;
     }
 
-    if (!colId) {
-      colId = context.getArgByIndex(0).params?.colId;
-    }
+    const colId = collectionIdParam(request.params);
 
-    if (!colId) {
+    if (colId === undefined) {
       return false;
     }
 
@@ -57,7 +56,9 @@ export class CollectionReadGuard implements CanActivate {
       return false;
     }
 
-    if (collection?.organizationId !== Number(orgId)) {
+    const orgParam = request.params?.orgId;
+
+    if (orgParam !== undefined && orgId !== Number(orgParam)) {
       return false;
     }
 

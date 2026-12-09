@@ -1,11 +1,20 @@
-//jwt-auth.guard.ts
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { OrganizationService } from '../../services/organization/organization.service';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { CollectionService } from '../../services/collection/collection.service';
+import { collectionIdParam } from './collection-id-param';
 
+/**
+ * Write access to a collection: superAdmins, plus the owner and admins of the
+ * organization that owns it. Archived collections are read-only for everyone.
+ *
+ * A route that also names an organization (`:orgId`) checks the caller against
+ * that org in another guard, and its handler writes into it (new copies and
+ * games are tagged with it). So the collection must belong to that same org,
+ * or the write would cross orgs. That holds for superAdmins too, since a
+ * mismatched pair is a malformed request whoever sends it.
+ */
 @Injectable()
 export class CollectionWriteGuard implements CanActivate {
   ctx: Context;
@@ -21,30 +30,31 @@ export class CollectionWriteGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext) {
-    const user = context.getArgByIndex(0).user?.user;
-    let colId = context.getArgByIndex(0).params?.id;
+    const request = context.getArgByIndex(0);
+    const user = request?.user?.user;
 
     if (!user) {
       return false;
     }
 
-    if (!colId) {
-      colId = context.getArgByIndex(0).params?.colId;
-    }
+    const colId = collectionIdParam(request.params);
 
-    if (!colId) {
+    if (colId === undefined) {
       return false;
     }
 
     const collection = await this.collectionService.collection(colId, this.ctx);
 
-    if (!collection) {
+    if (!collection || collection.archived) {
       return false;
     }
 
-    const orgId = collection?.organizationId;
+    const orgParam = request.params?.orgId;
 
-    if (collection.archived) {
+    if (
+      orgParam !== undefined &&
+      collection.organizationId !== Number(orgParam)
+    ) {
       return false;
     }
 
@@ -52,36 +62,21 @@ export class CollectionWriteGuard implements CanActivate {
       return true;
     }
 
-    if (!orgId) {
+    if (!collection.organizationId) {
       return false;
     }
 
-    if (collection?.organizationId !== Number(orgId)) {
-      return false;
-    }
+    const org = await this.organizationService.organizationWithUsers(
+      { id: collection.organizationId },
+      this.ctx,
+    );
 
-    const orgWithUsers = Prisma.validator<Prisma.OrganizationDefaultArgs>()({
-      include: { users: true },
-    });
-
-    type OrgWithUsers = Prisma.OrganizationGetPayload<typeof orgWithUsers>;
-
-    const org: OrgWithUsers =
-      await this.organizationService.organizationWithUsers(
-        {
-          id: Number(orgId),
-        },
-        this.ctx,
-      );
-
-    if (org?.ownerId == user.id) {
+    if (org?.ownerId === user.id) {
       return true;
     }
 
-    if (org?.users?.filter((u) => u.userId === user.id && u.admin).length > 0) {
-      return true;
-    }
-
-    return false;
+    return (
+      org?.users?.some((u: any) => u.userId === user.id && u.admin) ?? false
+    );
   }
 }

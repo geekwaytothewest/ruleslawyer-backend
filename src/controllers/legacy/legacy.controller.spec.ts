@@ -2,6 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
 import { LegacyController } from './legacy.controller';
 import { PrizeDrawGuard } from '../../guards/prize-draw/prize-draw.guard';
+import { CollectionWriteGuard } from '../../guards/collection/collection-write.guard';
+import { ConventionWriteGuard } from '../../guards/convention/convention-write.guard';
+import { OrganizationWriteGuard } from '../../guards/organization/organization-write.guard';
 import { LegacyModule } from '../../modules/legacy/legacy.module';
 import {
   Context,
@@ -2890,6 +2893,38 @@ describe('LegacyController', () => {
         [];
 
       expect(guards).toContain(PrizeDrawGuard);
+    });
+  });
+
+  // Routes that take a collection must run CollectionWriteGuard, which ties
+  // it to :orgId; the org guard alone lets an admin write into any collection.
+  describe('collection write gate wiring', () => {
+    const guardsOf = (
+      method:
+        | 'addCopy'
+        | 'updateCollection'
+        | 'uploadCopies'
+        | 'exportPlaysByCollectionId',
+    ) =>
+      new Reflector().get('__guards__', LegacyController.prototype[method]) ??
+      [];
+
+    it.each(['addCopy', 'updateCollection', 'uploadCopies'] as const)(
+      'gates %s with the org and collection write guards',
+      (method) => {
+        expect(guardsOf(method)).toEqual(
+          expect.arrayContaining([
+            OrganizationWriteGuard,
+            CollectionWriteGuard,
+          ]),
+        );
+      },
+    );
+
+    it('gates exportPlaysByCollectionId with the convention and collection write guards', () => {
+      expect(guardsOf('exportPlaysByCollectionId')).toEqual(
+        expect.arrayContaining([ConventionWriteGuard, CollectionWriteGuard]),
+      );
     });
   });
 });

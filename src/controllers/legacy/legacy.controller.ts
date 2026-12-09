@@ -1664,7 +1664,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, OrganizationWriteGuard)
+  @UseGuards(JwtAuthGuard, OrganizationWriteGuard, CollectionWriteGuard)
   @ApiOkResponse({
     type: CopyEntity,
     isArray: true,
@@ -1756,7 +1756,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, CollectionWriteGuard)
+  @UseGuards(JwtAuthGuard, ConventionWriteGuard, CollectionWriteGuard)
   @ApiOkResponse({
     description: 'CSV text of plays plus the collection name.',
     schema: {

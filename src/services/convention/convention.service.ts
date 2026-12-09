@@ -626,6 +626,32 @@ export class ConventionService {
     ctx: Context,
   ) {
     try {
+      // The route's guards check the caller can write to each side, but not
+      // that both sides are in the same org. A cross-org link would let the
+      // convention's attendees read the other org's collection.
+      const [convention, collection] = await Promise.all([
+        ctx.prisma.convention.findUnique({
+          where: { id: Number(conventionId) },
+          select: { organizationId: true },
+        }),
+        ctx.prisma.collection.findUnique({
+          where: { id: Number(collectionId) },
+          select: { organizationId: true },
+        }),
+      ]);
+
+      if (
+        !convention ||
+        !collection ||
+        convention.organizationId !== collection.organizationId
+      ) {
+        return Promise.reject(
+          new BadRequestException(
+            'collection and convention must belong to the same organization',
+          ),
+        );
+      }
+
       return await ctx.prisma.conventionCollections.create({
         data: {
           collectionId: Number(collectionId),
