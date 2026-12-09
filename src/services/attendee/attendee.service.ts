@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
+import {
+  attendeeLogIds,
+  changedFields,
+  loggableError,
+} from '../../utils/attendee-log';
 
 @Injectable()
 export class AttendeeService {
@@ -12,11 +17,11 @@ export class AttendeeService {
 
   async createAttendee(data: Prisma.AttendeeCreateInput, ctx: Context) {
     try {
-      this.logger.log(`Creating attendee with data=${JSON.stringify(data)}`);
+      this.logger.log(`Creating attendee with ${attendeeLogIds(data)}`);
       return await ctx.prisma.attendee.create({ data });
     } catch (ex) {
       this.logger.error(
-        `Failed to create attendee with data=${JSON.stringify(data)}, ex=${ex}`,
+        `Failed to create attendee with ${attendeeLogIds(data)}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -24,7 +29,7 @@ export class AttendeeService {
 
   async syncAttendee(data: Prisma.AttendeeCreateInput, ctx: Context) {
     try {
-      this.logger.log(`Syncing attendee with data=${JSON.stringify(data)}`);
+      this.logger.log(`Syncing attendee with ${attendeeLogIds(data)}`);
       // Keep the existing registration code when re-syncing an attendee.
       const updateData = { ...data };
       delete updateData.registrationCode;
@@ -41,7 +46,7 @@ export class AttendeeService {
       });
     } catch (ex) {
       this.logger.error(
-        `Failed to sync attendee with data=${JSON.stringify(data)}, ex=${ex}`,
+        `Failed to sync attendee with ${attendeeLogIds(data)}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -49,7 +54,7 @@ export class AttendeeService {
 
   async attendee(data: Prisma.AttendeeWhereUniqueInput, ctx: Context) {
     try {
-      this.logger.log(`Getting attendee with data=${JSON.stringify(data)}`);
+      this.logger.log(`Getting attendee with ${attendeeLogIds(data)}`);
       return await ctx.prisma.attendee.findUnique({
         where: data,
         include: {
@@ -63,7 +68,7 @@ export class AttendeeService {
       });
     } catch (ex) {
       this.logger.error(
-        `Failed to get attendee with data=${JSON.stringify(data)}, ex=${ex}`,
+        `Failed to get attendee with ${attendeeLogIds(data)}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -75,7 +80,7 @@ export class AttendeeService {
   ) {
     try {
       this.logger.log(
-        `Getting attendee with checkouts with data=${JSON.stringify(data)}`,
+        `Getting attendee with checkouts with ${attendeeLogIds(data)}`,
       );
       return await ctx.prisma.attendee.findUnique({
         where: data,
@@ -85,9 +90,7 @@ export class AttendeeService {
       });
     } catch (ex) {
       this.logger.error(
-        `Failed to get attendee with checkouts with data=${JSON.stringify(
-          data,
-        )}, ex=${ex}`,
+        `Failed to get attendee with checkouts with ${attendeeLogIds(data)}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -135,7 +138,7 @@ export class AttendeeService {
       });
     } catch (ex) {
       this.logger.error(
-        `Failed to get attendees for conventionId=${conventionId}, ex=${ex}`,
+        `Failed to get attendees for conventionId=${conventionId}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -152,16 +155,12 @@ export class AttendeeService {
 
     try {
       this.logger.log(
-        `Updating attendee with data=${JSON.stringify(
-          data,
-        )}, where=${JSON.stringify(where)}`,
+        `Updating attendee with ${attendeeLogIds(where)}, fields=${changedFields(data)}`,
       );
       return await ctx.prisma.attendee.update({ data, where });
     } catch (ex) {
       this.logger.error(
-        `Failed to update attendee with data=${JSON.stringify(
-          data,
-        )}, where=${JSON.stringify(where)}, ex=${ex}`,
+        `Failed to update attendee with ${attendeeLogIds(where)}, fields=${changedFields(data)}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -185,9 +184,7 @@ export class AttendeeService {
   ) {
     try {
       this.logger.log(
-        `Updating badge transfer for conventionId=${conventionId}, badgeTransferData=${JSON.stringify(
-          badgeTransferData,
-        )}`,
+        `Transferring badge for conventionId=${conventionId}, fromBadgeNumber=${badgeTransferData.fromBadgeNumber}`,
       );
 
       let pronounData: any = {
@@ -234,9 +231,7 @@ export class AttendeeService {
       });
     } catch (ex) {
       this.logger.error(
-        `Failed to update badge transfer for conventionId=${conventionId}, badgeTransferData=${JSON.stringify(
-          badgeTransferData,
-        )}, ex=${ex}`,
+        `Failed to transfer badge for conventionId=${conventionId}, fromBadgeNumber=${badgeTransferData.fromBadgeNumber}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
@@ -369,7 +364,7 @@ export class AttendeeService {
       this.logger.error(
         `Failed to update badge replacement for conventionId=${conventionId}, badgeReplacementData=${JSON.stringify(
           badgeReplacementData,
-        )}, ex=${ex}`,
+        )}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }

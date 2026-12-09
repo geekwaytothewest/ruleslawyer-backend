@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Prisma } from '@prisma/client';
 import { AttendeeService } from './attendee.service';
 import { MockContext, Context, createMockContext } from '../prisma/context';
 import { AttendeeModule } from '../../modules/attendee/attendee.module';
@@ -690,6 +691,113 @@ describe('AttendeeService', () => {
       await expect(
         service.getByUserIdAndConvention(9, 2, ctx),
       ).resolves.toBeNull();
+    });
+  });
+
+  // Attendee rows hold legal names, emails and the registration code that
+  // claims a badge; none of it may reach the logs, on success or failure.
+  describe('logging', () => {
+    const secrets = ['Lovelace', 'ada@example.com', 'REGCODE123', 'Ada Badge'];
+    let logged: string[];
+
+    beforeEach(() => {
+      logged = [];
+      const capture = (message: string) => {
+        logged.push(String(message));
+      };
+      jest.spyOn(service['logger'], 'log').mockImplementation(capture);
+      jest.spyOn(service['logger'], 'error').mockImplementation(capture);
+    });
+
+    const expectNoSecrets = () => {
+      expect(logged.length).toBeGreaterThan(0);
+      for (const line of logged) {
+        for (const secret of secrets) {
+          expect(line).not.toContain(secret);
+        }
+      }
+    };
+
+    const attendeeInput = {
+      badgeNumber: '101',
+      badgeName: 'Ada Badge',
+      badgeFirstName: 'Ada',
+      badgeLastName: 'Lovelace',
+      legalName: 'Ada Lovelace Legal',
+      email: 'ada@example.com',
+      registrationCode: 'REGCODE123',
+      tteBadgeNumber: 101,
+      convention: { connect: { id: 2 } },
+    } as any;
+
+    it('logs only ids when creating and syncing', async () => {
+      mockCtx.prisma.attendee.create.mockResolvedValue({ id: 1 } as any);
+      mockCtx.prisma.attendee.upsert.mockResolvedValue({ id: 1 } as any);
+
+      await service.createAttendee(attendeeInput, ctx);
+      await service.syncAttendee(attendeeInput, ctx);
+
+      expectNoSecrets();
+      expect(logged[0]).toContain('conventionId=2, badgeNumber=101');
+    });
+
+    it('logs only ids when the create fails validation', async () => {
+      // Prisma validation errors print the query arguments in their message.
+      mockCtx.prisma.attendee.create.mockRejectedValue(
+        new Prisma.PrismaClientValidationError(
+          `Invalid invocation: { legalName: "Ada Lovelace Legal", email: "ada@example.com", registrationCode: "REGCODE123" }`,
+          { clientVersion: 'test' },
+        ),
+      );
+
+      await expect(
+        service.createAttendee(attendeeInput, ctx),
+      ).rejects.toBeDefined();
+
+      expectNoSecrets();
+      expect(logged[logged.length - 1]).toContain(
+        'PrismaClientValidationError',
+      );
+    });
+
+    it('logs field names, not values, when updating', async () => {
+      mockCtx.prisma.attendee.update.mockResolvedValue({ id: 1 } as any);
+
+      await service.updateAttendee(
+        {
+          where: { id: 1 },
+          data: {
+            legalName: 'Ada Lovelace Legal',
+            email: 'ada@example.com',
+          },
+        },
+        ctx,
+      );
+
+      expectNoSecrets();
+      expect(logged[0]).toContain('id=1, fields=legalName,email');
+    });
+
+    it('logs only the badge number when transferring a badge', async () => {
+      mockCtx.prisma.attendee.update.mockRejectedValue(new Error('db error'));
+
+      await expect(
+        service.transferBadge(
+          2,
+          {
+            fromBadgeNumber: '101',
+            newBadgeFirstName: 'Ada',
+            newBadgeLastName: 'Lovelace',
+            newBadgeEmail: 'ada@example.com',
+            newBadgeName: 'Ada Badge',
+            newBadgeLegalName: 'Ada Lovelace Legal',
+            newBadgePronounsId: null,
+          },
+          ctx,
+        ),
+      ).rejects.toThrow('db error');
+
+      expectNoSecrets();
     });
   });
 });

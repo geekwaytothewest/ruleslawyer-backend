@@ -50,6 +50,7 @@ import { CollectionWriteGuard } from '../../guards/collection/collection-write.g
 import { CollectionService } from '../../services/collection/collection.service';
 import { User } from '../../modules/authz/user.decorator';
 import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
+import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
 
 @ApiTags('conventions')
 @ApiBearerAuth('jwt')
@@ -85,7 +86,7 @@ export class ConventionController {
     return this.conventionService.conventions(user, this.ctx);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ConventionReadGuard)
   @ApiOkResponse({ type: ConventionWithCollectionsEntity })
   @Get(':id')
   async getConvention(@Param('id') id: number) {

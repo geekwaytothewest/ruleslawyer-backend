@@ -63,7 +63,6 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "stringify": "^5.2.0",
     "uuid": "^14.0.3"
   },
   "devDependencies": {

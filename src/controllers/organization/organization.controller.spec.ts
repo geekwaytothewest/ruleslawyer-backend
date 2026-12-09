@@ -16,6 +16,7 @@ import { Reflector } from '@nestjs/core';
 import { OrganizationModule } from '../../modules/organization/organization.module';
 import { OrganizationAdminGuard } from '../../guards/organization/organization-admin.guard';
 import { CollectionWriteGuard } from '../../guards/collection/collection-write.guard';
+import { ConventionTypeGuard } from '../../guards/convention-type/convention-type.guard';
 
 describe('OrganizationController', () => {
   let controller: OrganizationController;
@@ -212,6 +213,18 @@ describe('OrganizationController', () => {
         expect.arrayContaining([OrganizationAdminGuard, CollectionWriteGuard]),
       );
     });
+  });
+
+  // `:id` here is the org. ConventionTypeGuard would read it as a convention
+  // type id and authorize against whichever org owns that type.
+  it('gates getConventionTypes on the org, not a convention type', () => {
+    const guards = new Reflector().get(
+      '__guards__',
+      OrganizationController.prototype.getConventionTypes,
+    );
+
+    expect(guards).toContain(OrganizationAdminGuard);
+    expect(guards).not.toContain(ConventionTypeGuard);
   });
 
   describe('createCopy', () => {
