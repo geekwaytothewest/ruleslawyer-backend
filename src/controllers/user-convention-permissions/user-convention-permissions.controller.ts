@@ -28,7 +28,7 @@ import { UserGuard } from '../../guards/user/user.guard';
 import { ConventionPermissionsSelfUpdateGuard } from '../../guards/permissions/convention-permissions-self-update.guard';
 import { ConventionPermissionsGuard } from '../../guards/permissions/convention-permissions.guard';
 import { ConventionCreatePermissionsGuard } from '../../guards/permissions/convention-create-permissions.guard';
-import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
+import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
 import { OrganizationAdminGuard } from '../../guards/organization/organization-admin.guard';
 import { AddUserToConventionDto } from './dto/add-user-to-convention.dto';
 import { ConventionService } from '../../services/convention/convention.service';
@@ -81,7 +81,9 @@ export class UserConventionPermissionsController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, ConventionReadGuard)
+  // Admin-only: each row includes the user's email, and every attendee with a
+  // claimed badge holds a row here. The dashboard only links admins to this.
+  @UseGuards(JwtAuthGuard, ConventionAdminGuard)
   @ApiOkResponse({
     type: UserConventionPermissionsWithUserEntity,
     isArray: true,

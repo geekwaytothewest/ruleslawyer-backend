@@ -819,7 +819,7 @@ export class LegacyController {
     @Param('conId') conId: number,
   ) {
     this.logger.log(`Searching copies for orgId=${orgId}, query=${query}`);
-    const copies = await this.copyService.searchCopies(
+    const copies = await this.copyService.searchCopiesWithBorrowers(
       {
         AND: [
           {
@@ -1300,7 +1300,10 @@ export class LegacyController {
   @Get('org/:orgId/con/:conId/plays')
   async getPlays(@Param('conId') conId: number) {
     this.logger.log(`Getting plays for conId=${conId}`);
-    const plays = await this.checkOutService.getCheckOuts(conId, this.ctx);
+    const plays = await this.checkOutService.getCheckOuts(
+      Number(conId),
+      this.ctx,
+    );
     this.logger.log(`Got ${plays.length} plays for conId=${conId}`);
 
     return {

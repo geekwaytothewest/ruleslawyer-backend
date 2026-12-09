@@ -2414,6 +2414,16 @@ describe('LegacyController', () => {
       expect(result.Result.Plays[0].GameName).toBe('Catan');
       expect(result.Result.Plays[0].Players?.[0].Name).toBe('Ada');
     });
+
+    // Route params arrive as strings; the convention filter needs a number.
+    it('scopes plays to the route convention', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      await controller.getPlays('7' as any);
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where).toEqual({ attendee: { conventionId: 7 } });
+    });
   });
 
   describe('getCollPlays', () => {

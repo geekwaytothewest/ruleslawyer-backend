@@ -157,6 +157,12 @@ export class CopyService {
     }
   }
 
+  /**
+   * Checkouts come back without their borrower. These results reach every org
+   * member and, through GET /game/:id/copies, attendees, and a full attendee
+   * row holds the badge-claim registrationCode, legal name and email. Staff
+   * screens that must show who has a copy use searchCopiesWithBorrowers().
+   */
   async searchCopies(where: Prisma.CopyWhereInput, ctx: Context) {
     try {
       this.logger.log(`Searching copies with where=${JSON.stringify(where)}`);
@@ -170,11 +176,7 @@ export class CopyService {
             },
           },
           game: true,
-          checkOuts: {
-            include: {
-              attendee: true,
-            },
-          },
+          checkOuts: true,
         },
         orderBy: {
           game: {
@@ -185,6 +187,47 @@ export class CopyService {
     } catch (ex) {
       this.logger.log(
         `Failed to search copies with where=${JSON.stringify(where)}, ex=${ex}`,
+      );
+      return Promise.reject(ex);
+    }
+  }
+
+  /**
+   * searchCopies() plus each checkout's borrower, limited to the three fields
+   * the librarian copy search shows. Only for checkout-staff routes.
+   */
+  async searchCopiesWithBorrowers(where: Prisma.CopyWhereInput, ctx: Context) {
+    try {
+      this.logger.log(
+        `Searching copies with borrowers with where=${JSON.stringify(where)}`,
+      );
+      return await ctx.prisma.copy.findMany({
+        where: where,
+        include: {
+          collection: {
+            include: {
+              organization: true,
+              conventions: true,
+            },
+          },
+          game: true,
+          checkOuts: {
+            include: {
+              attendee: {
+                select: { id: true, badgeName: true, badgeNumber: true },
+              },
+            },
+          },
+        },
+        orderBy: {
+          game: {
+            name: 'asc',
+          },
+        },
+      });
+    } catch (ex) {
+      this.logger.error(
+        `Failed to search copies with borrowers with where=${JSON.stringify(where)}, ex=${ex}`,
       );
       return Promise.reject(ex);
     }

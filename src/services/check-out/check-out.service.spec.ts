@@ -452,9 +452,21 @@ describe('CheckOutService', () => {
 
       expect(checkouts.length).toBe(1);
     });
+
+    it('only returns open checkouts from the given convention', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      await service.getLongestCheckouts(7, ctx);
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where).toEqual({
+        checkIn: null,
+        attendee: { conventionId: 7 },
+      });
+    });
   });
 
-  describe('getLongestCheckouts', () => {
+  describe('getRecentCheckouts', () => {
     it('should get some checkouts', async () => {
       mockCtx.prisma.checkOut.findMany.mockResolvedValue([
         {
@@ -470,6 +482,18 @@ describe('CheckOutService', () => {
       const checkouts = await service.getRecentCheckouts(1, ctx);
 
       expect(checkouts.length).toBe(1);
+    });
+
+    it('only returns open checkouts from the given convention', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      await service.getRecentCheckouts(7, ctx);
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where).toEqual({
+        checkIn: null,
+        attendee: { conventionId: 7 },
+      });
     });
   });
 
@@ -643,6 +667,15 @@ describe('CheckOutService', () => {
       const result = await service.getCheckOuts(1, ctx);
 
       expect(result.length).toBe(1);
+    });
+
+    it('only returns checkouts from the given convention', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      await service.getCheckOuts(7, ctx);
+
+      const args = mockCtx.prisma.checkOut.findMany.mock.calls[0][0] as any;
+      expect(args.where).toEqual({ attendee: { conventionId: 7 } });
     });
   });
 

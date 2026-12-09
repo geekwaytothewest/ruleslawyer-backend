@@ -244,6 +244,34 @@ describe('CopyService', () => {
 
       expect(copies.length).toBe(1);
     });
+
+    // Regression: these results reach any org member (and attendees via
+    // GET /game/:id/copies); a full attendee row holds the badge-claim code.
+    it('does not load checkout borrowers', async () => {
+      mockCtx.prisma.copy.findMany.mockResolvedValue([]);
+
+      await service.searchCopies({ winnable: false }, ctx);
+
+      const args = mockCtx.prisma.copy.findMany.mock.calls[0][0] as any;
+      expect(args.include.checkOuts).toBe(true);
+    });
+  });
+
+  describe('searchCopiesWithBorrowers', () => {
+    it('loads only the borrower id, badge name and badge number', async () => {
+      mockCtx.prisma.copy.findMany.mockResolvedValue([]);
+
+      await service.searchCopiesWithBorrowers({ winnable: false }, ctx);
+
+      const args = mockCtx.prisma.copy.findMany.mock.calls[0][0] as any;
+      expect(args.include.checkOuts).toEqual({
+        include: {
+          attendee: {
+            select: { id: true, badgeName: true, badgeNumber: true },
+          },
+        },
+      });
+    });
   });
 
   describe('copyWithCheckouts', () => {
@@ -336,6 +364,13 @@ describe('CopyService', () => {
       mockCtx.prisma.copy.findMany.mockImplementation(boom as any);
       await expect(
         service.searchCopies({ winnable: false }, ctx),
+      ).rejects.toThrow('db error');
+    });
+
+    it('searchCopiesWithBorrowers rejects when the query throws', async () => {
+      mockCtx.prisma.copy.findMany.mockImplementation(boom as any);
+      await expect(
+        service.searchCopiesWithBorrowers({ winnable: false }, ctx),
       ).rejects.toThrow('db error');
     });
   });
