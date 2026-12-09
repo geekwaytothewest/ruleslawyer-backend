@@ -13,17 +13,33 @@ RUN npm ci
 
 # Generate the Prisma client BEFORE the build: `nest build` type-checks against
 # `@prisma/client`, whose model/`Prisma` types only exist after generation.
-# (npm install doesn't auto-generate here — allow-scripts blocks the postinstall.)
-# Generating at build time also bakes the client into node_modules for the
-# runtime stage, instead of on every boot where it delayed app.listen and tripped
-# the ECS/ALB health checks before the server came up.
 RUN DATABASE_URL=none npx prisma generate
 
 RUN npm run build
 
+# Production packages only, for the runtime image. The client is generated here
+# at build time, not on every boot, where it delayed app.listen and tripped the
+# ECS/ALB health checks before the server came up.
+FROM node:24-alpine AS prod-deps
+
+WORKDIR /usr/src/app
+
+COPY package*.json prisma.config.ts ./
+COPY prisma ./prisma/
+RUN npm ci --omit=dev
+RUN DATABASE_URL=none npx prisma generate
+
 FROM node:24-alpine
 
-COPY --from=builder /usr/src/app/node_modules ./node_modules
+# tini passes ECS's stop signal on to node. Running as the first process, node
+# would ignore SIGTERM (the app sets no handler) until ECS killed it 30s later.
+# Nothing at runtime uses a package manager, so those come out.
+RUN apk add --no-cache tini \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
+
+COPY --from=prod-deps /usr/src/app/node_modules ./node_modules
 COPY --from=builder /usr/src/app/package*.json ./
 COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/prisma ./prisma/
@@ -32,6 +48,10 @@ COPY --from=builder /usr/src/app/prisma.config.ts ./
 COPY entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
+# Run as the base image's unprivileged user. The app files stay owned by root,
+# so the process can read them but not change them.
+USER node
+
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["npm", "run", "start:migrate:prod"]
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node dist/prisma/seed.js && exec node dist/src/main"]
