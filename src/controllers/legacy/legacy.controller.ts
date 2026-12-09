@@ -407,9 +407,6 @@ export class LegacyController {
     const nameSplit = attendee.name.split(' ');
     const lastName = nameSplit.pop();
     const firstName = nameSplit.join(' ');
-    this.logger.log(
-      `Attendee name parsed as lastName=${lastName}, firstName=${firstName}`,
-    );
 
     return this.attendeeService.createAttendee(
       {
@@ -454,9 +451,6 @@ export class LegacyController {
     const nameSplit = attendee.name.split(' ');
     const lastName = nameSplit.pop();
     const firstName = nameSplit.join(' ');
-    this.logger.log(
-      `Attendee name parsed as lastName=${lastName}, firstName=${firstName}`,
-    );
 
     return this.attendeeService.updateAttendee(
       {
@@ -1809,7 +1803,7 @@ export class LegacyController {
     @Body() body: LegacyBadgeTransferDto,
   ) {
     this.logger.log(
-      `Transferring badge ${body.fromBadgeNumber} to ${body.newBadgeFirstName} ${body.newBadgeLastName} for conId=${conId}`,
+      `Transferring badge ${body.fromBadgeNumber} for conId=${conId}`,
     );
     return this.attendeeService.transferBadge(Number(conId), body, this.ctx);
   }

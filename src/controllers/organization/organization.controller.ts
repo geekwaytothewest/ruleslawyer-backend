@@ -40,7 +40,6 @@ import { OrganizationService } from '../../services/organization/organization.se
 import { ConventionService } from '../../services/convention/convention.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { ThrottleExpensive } from '../../guards/auth/rate-limit';
-import { ConventionTypeGuard } from '../../guards/convention-type/convention-type.guard';
 import { OrganizationReadGuard } from '../../guards/organization/organization-read.guard';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
@@ -317,7 +316,7 @@ export class OrganizationController {
     return this.conventionTypeService.createConventionType(data, this.ctx);
   }
 
-  @UseGuards(JwtAuthGuard, ConventionTypeGuard)
+  @UseGuards(JwtAuthGuard, OrganizationAdminGuard)
   @ApiOkResponse({ type: ConventionTypeEntity, isArray: true })
   @Get(':id/conventionTypes')
   async getConventionTypes(
