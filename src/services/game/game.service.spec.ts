@@ -73,6 +73,19 @@ describe('GameService', () => {
       expect(game?.id).toBe(1);
     });
 
+    // Regression: full checkout history let attendees count plays per game.
+    it("loads only each copy's latest checkout", async () => {
+      mockCtx.prisma.game.findUnique.mockResolvedValue(null);
+
+      await service.game({ id: 1 }, ctx, { id: 1 });
+
+      const args = mockCtx.prisma.game.findUnique.mock.calls[0][0] as any;
+      expect(args.include.copies.include.checkOuts).toEqual({
+        orderBy: { checkOut: 'desc' },
+        take: 1,
+      });
+    });
+
     describe('createGame', () => {
       it('should create a game', async () => {
         mockCtx.prisma.game.create.mockResolvedValue({

@@ -44,8 +44,11 @@ export class CheckOutService {
         `Getting longest checkouts for conventionId=${conventionId}`,
       );
       return await ctx.prisma.checkOut.findMany({
+        // Attendees are per-convention rows, so the borrower scopes a checkout
+        // to its convention.
         where: {
           checkIn: null,
+          attendee: { conventionId },
         },
         orderBy: {
           checkOut: 'asc',
@@ -77,6 +80,7 @@ export class CheckOutService {
       return await ctx.prisma.checkOut.findMany({
         where: {
           checkIn: null,
+          attendee: { conventionId },
         },
         orderBy: {
           checkOut: 'desc',
@@ -104,6 +108,9 @@ export class CheckOutService {
     this.logger.log(`Getting checkouts for conId=${conId}`);
     try {
       return await ctx.prisma.checkOut.findMany({
+        where: {
+          attendee: { conventionId: conId },
+        },
         include: {
           copy: {
             include: {

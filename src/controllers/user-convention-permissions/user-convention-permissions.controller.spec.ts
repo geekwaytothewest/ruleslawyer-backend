@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Reflector } from '@nestjs/core';
 import { UserConventionPermissionsController } from './user-convention-permissions.controller';
+import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
 import {
   Context,
   MockContext,
@@ -213,5 +215,17 @@ describe('UserConventionPermissionsController', () => {
         }),
       ).rejects.toThrow('db error');
     });
+  });
+
+  // The convention user list carries every account's email, and attendees
+  // pass ConventionReadGuard, so this must stay admin-only.
+  it('gates getConventionUsers with ConventionAdminGuard', () => {
+    const guards =
+      new Reflector().get(
+        '__guards__',
+        UserConventionPermissionsController.prototype.getConventionUsers,
+      ) ?? [];
+
+    expect(guards).toContain(ConventionAdminGuard);
   });
 });

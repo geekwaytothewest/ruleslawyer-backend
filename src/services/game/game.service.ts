@@ -38,7 +38,9 @@ export class GameService {
         include: {
           copies: {
             include: {
-              checkOuts: true,
+              // Latest checkout only: it shows whether the copy is out, and
+              // the full history would let attendees count plays per game.
+              checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
               game: true,
             },
             where: {
