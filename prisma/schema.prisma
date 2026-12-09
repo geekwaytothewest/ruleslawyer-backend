@@ -306,6 +306,8 @@ model Player {
   rating     Int?
   /// Whether the player wants to be entered to win this copy.
   wantToWin  Boolean
+
+  @@unique([checkOutId, attendeeId])
 }
 
 /// A specific convention event run by an organization, with dates, branding,

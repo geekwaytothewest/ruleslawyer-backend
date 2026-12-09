@@ -108,6 +108,12 @@ export class OrganizationController {
     @Body() conventionData: CreateConventionForOrgDto,
     @Param('id') id: number,
   ): Promise<Convention> {
+    await this.conventionService.assertConventionTypeInOrganization(
+      conventionData.type.connect.id,
+      Number(id),
+      this.ctx,
+    );
+
     const data: Prisma.ConventionCreateInput = {
       ...conventionData,
       organization: {
@@ -135,7 +141,7 @@ export class OrganizationController {
     const buffer = await file?.toBuffer();
 
     if (buffer === undefined) {
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
 
     const fields = file?.fields as any;
@@ -220,7 +226,9 @@ export class OrganizationController {
     return await this.checkOutService.checkOut(
       Number(colId),
       copyBarcode,
-      Number(id),
+      // The service looks the attendee up by convention, so this must be the
+      // convention id, not the org id.
+      Number(conId),
       attendeeBarcode,
       false,
       this.ctx,
@@ -261,6 +269,9 @@ export class OrganizationController {
       // checkOutId is filled in by the service from the route param.
       players as Prisma.PlayerCreateManyInput[],
       this.ctx,
+      // CheckOutGuard admits only staff (admin/geekGuide) and has already
+      // verified conId belongs to the org, so no attendee restriction applies.
+      { conventionId: Number(conId) },
     );
   }
 

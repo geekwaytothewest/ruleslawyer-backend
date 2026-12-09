@@ -297,7 +297,7 @@ describe('CollectionService', () => {
         Buffer.from('test title,1'),
         ctx,
       );
-      expect(result).rejects.toBe('missing name');
+      await expect(result).rejects.toThrow('missing name');
     });
 
     it('should error with invalid type', async () => {
@@ -314,7 +314,7 @@ describe('CollectionService', () => {
         Buffer.from('test title,1'),
         ctx,
       );
-      expect(result).rejects.toBe('invalid type');
+      await expect(result).rejects.toThrow('invalid type');
     });
 
     it('should error with missing convention id', async () => {
@@ -331,7 +331,7 @@ describe('CollectionService', () => {
         Buffer.from('test title,1'),
         ctx,
       );
-      expect(result).rejects.toBe('missing convention id');
+      await expect(result).rejects.toThrow('missing convention id');
     });
 
     it('should error on duplicate collection name', async () => {
@@ -344,7 +344,7 @@ describe('CollectionService', () => {
         });
       });
 
-      expect(
+      await expect(
         service.importCollection(
           1,
           {
@@ -355,7 +355,7 @@ describe('CollectionService', () => {
           Buffer.from('test title,1'),
           ctx,
         ),
-      ).rejects.toBe('a collection already exists with that name');
+      ).rejects.toThrow('a collection already exists with that name');
     });
 
     it('should error differently', async () => {
@@ -401,7 +401,7 @@ describe('CollectionService', () => {
         archived: false,
       });
 
-      expect(
+      await expect(
         service.importCollection(
           1,
           {
@@ -412,7 +412,7 @@ describe('CollectionService', () => {
           Buffer.from('test title,"8*,1'),
           ctx,
         ),
-      ).rejects.toBe('invalid csv file');
+      ).rejects.toThrow('invalid csv file');
     });
   });
 
@@ -626,7 +626,7 @@ describe('CollectionService', () => {
           Buffer.from('test title,1'),
           ctx,
         ),
-      ).rejects.toBe('could not create collection');
+      ).rejects.toThrow('could not create collection');
     });
   });
 

@@ -132,7 +132,7 @@ describe('CollectionController', () => {
     it('rejects when the collection is not found', async () => {
       jest.spyOn(collectionService, 'collection').mockResolvedValue(null);
 
-      await expect(controller.deleteCollection(1)).rejects.toBe(
+      await expect(controller.deleteCollection(1)).rejects.toThrow(
         'Collection not found',
       );
     });
@@ -143,7 +143,7 @@ describe('CollectionController', () => {
         _count: { copies: 3, conventions: 0 },
       } as any);
 
-      await expect(controller.deleteCollection(1)).rejects.toBe(
+      await expect(controller.deleteCollection(1)).rejects.toThrow(
         'Collection still has copies and cannot be deleted.',
       );
     });
@@ -154,7 +154,7 @@ describe('CollectionController', () => {
         _count: { copies: 0, conventions: 2 },
       } as any);
 
-      await expect(controller.deleteCollection(1)).rejects.toBe(
+      await expect(controller.deleteCollection(1)).rejects.toThrow(
         'Collection still has conventions and cannot be deleted.',
       );
     });
@@ -175,11 +175,37 @@ describe('CollectionController', () => {
     });
   });
 
+  describe('exportPlaysByCollectionId', () => {
+    it('writes a header and escapes spreadsheet formulas', async () => {
+      const out = new Date('2026-05-01T12:00:00.000Z');
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([
+        {
+          id: 1,
+          checkOut: out,
+          checkIn: null,
+          copy: {
+            game: { name: '@Game' },
+            barcodeLabel: '1',
+            collection: { name: 'Library' },
+          },
+          attendee: { badgeName: '=evil()' },
+        },
+      ] as any);
+
+      const result = await controller.exportPlaysByCollectionId(2);
+
+      expect(result.collectionName).toBe('Library');
+      expect(result.csvText).toBe(
+        "Game,Barcode,Badge Name,Checked Out,Checked In\n'@Game,1,'=evil(),2026-05-01T12:00:00.000Z,\n",
+      );
+    });
+  });
+
   describe('importCopies', () => {
     it('rejects when the file is missing', async () => {
       const req = { file: () => null } as any;
 
-      await expect(controller.importCopies(req, 1)).rejects.toBe(
+      await expect(controller.importCopies(req, 1)).rejects.toThrow(
         'missing file',
       );
     });

@@ -1,19 +1,20 @@
 import {
+  BadRequestException,
   Body,
   Controller,
-  Param,
+  Delete,
   Get,
-  Post,
-  UseGuards,
-  NotFoundException,
-  Put,
   Header,
   HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+  Query,
   Req,
-  Delete,
+  UseGuards,
   UsePipes,
   ValidationPipe,
-  Query,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -32,6 +33,8 @@ import { CreateConventionDto } from './dto/create-convention.dto';
 import { UpdateConventionDto } from './dto/update-convention.dto';
 import { ImportAttendeesDto } from './dto/import-attendees.dto';
 import { CreateAttendeeDto } from './dto/create-attendee.dto';
+import { TransferBadgeDto } from './dto/transfer-badge.dto';
+import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { PaginatedAttendeesDto } from './dto/paginated-attendees.dto';
 import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
 import { ConventionService } from '../../services/convention/convention.service';
@@ -129,7 +132,7 @@ export class ConventionController {
     @Param('id') id: number,
     @Body() conventionData: UpdateConventionDto,
   ) {
-    return this.conventionService.updateConvention(
+    return this.conventionService.updateConventionForOrganization(
       Number(id),
       conventionData,
       this.ctx,
@@ -151,7 +154,7 @@ export class ConventionController {
     const buffer = await file?.toBuffer();
 
     if (buffer === undefined) {
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
 
     // Long-running: launch in the background and return 202 immediately so the
@@ -189,7 +192,7 @@ export class ConventionController {
     @Body() attendee: CreateAttendeeDto,
   ) {
     if (attendee.convention.connect.id !== Number(id)) {
-      return Promise.reject('convention id mismatch');
+      return Promise.reject(new BadRequestException('convention id mismatch'));
     }
 
     return this.attendeeService.createAttendee(attendee, this.ctx);
@@ -236,45 +239,42 @@ export class ConventionController {
   }
 
   @UseGuards(JwtAuthGuard, ConventionWriteGuard)
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOkResponse({ type: AttendeeEntity })
   @Put(':id/transferBadge')
-  async transferBadge(
-    @Param('id') id: string,
-    @Body()
-    data: {
-      fromBadgeNumber: string;
-      newBadgeFirstName: string;
-      newBadgeLastName: string;
-      newBadgePronouns: string;
-      newBadgeEmail: string;
-      newBadgeLegalName: string;
-      newBadgePronounsId: number;
-      newBadgeName: string;
-    },
-  ) {
+  async transferBadge(@Param('id') id: string, @Body() data: TransferBadgeDto) {
     return this.attendeeService.transferBadge(
       Number(id),
       {
         fromBadgeNumber: data.fromBadgeNumber,
         newBadgeFirstName: data.newBadgeFirstName,
         newBadgeLastName: data.newBadgeLastName,
-        newBadgePronouns: data.newBadgePronouns,
-        newBadgeEmail: data.newBadgeEmail,
+        newBadgeEmail: data.newBadgeEmail ? data.newBadgeEmail : null,
         newBadgeName: data.newBadgeName,
         newBadgeLegalName: data.newBadgeLegalName,
-        newBadgePronounsId: data.newBadgePronounsId,
+        newBadgePronounsId: data.newBadgePronounsId ?? null,
       },
       this.ctx,
     );
   }
 
   @UseGuards(JwtAuthGuard, ConventionWriteGuard)
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOkResponse({ type: AttendeeEntity })
   @Put(':id/replaceBadge')
-  async replaceBadge(
-    @Param('id') id: string,
-    @Body() data: { toBadgeNumber: string; fromBadgeNumber: string },
-  ) {
+  async replaceBadge(@Param('id') id: string, @Body() data: ReplaceBadgeDto) {
     return this.attendeeService.replaceBadge(
       Number(id),
       {

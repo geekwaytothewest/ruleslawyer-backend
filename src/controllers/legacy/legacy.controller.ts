@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   NotFoundException,
@@ -10,10 +11,12 @@ import {
   Put,
   Query,
   Req,
+  UseFilters,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { LegacyExceptionFilter } from '../../common/filters/legacy-exception.filter';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -56,10 +59,14 @@ import { OrganizationService } from '../../services/organization/organization.se
 import fastify = require('fastify');
 import { GameService } from '../../services/game/game.service';
 import { SuperAdminGuard } from '../../guards/superAdmin/superAdmin.guard';
-import { PrizeEntryGuard } from '../../guards/prize-entry/prize-entry.guard';
+import {
+  PrizeEntryGuard,
+  prizeEntryAttendeeUserId,
+} from '../../guards/prize-entry/prize-entry.guard';
 import { UserConventionPermissionsService } from '../../services/user-convention-permissions/user-convention-permissions.service';
 import { User } from '../../modules/authz/user.decorator';
 import { stringify } from 'csv-stringify/sync';
+import { csvFormulaSafeOptions } from '../../utils/csv-safe';
 import { CollectionReadGuard } from '../../guards/collection/collection-read.guard';
 
 /**
@@ -91,6 +98,8 @@ function splitCheckoutLength(lengthMs: number): {
 
 @ApiTags('legacy')
 @ApiBearerAuth('jwt')
+// Legacy SPAs read failures from an `Errors` array; see the filter.
+@UseFilters(LegacyExceptionFilter)
 @Controller()
 export class LegacyController {
   ctx: Context;
@@ -231,7 +240,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, CollectionWriteGuard)
+  @UseGuards(JwtAuthGuard, OrganizationWriteGuard, CollectionWriteGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: CopyEntity })
   @Post('org/:orgId/con/:conId/copycollections/:colId/copies')
@@ -243,6 +252,12 @@ export class LegacyController {
     this.logger.log(
       `Creating copy with libraryId=${copy.libraryId}, title=${copy.title}`,
     );
+
+    const col = await this.collectionService.collection(colId, this.ctx);
+    if (col?.organizationId !== Number(orgId)) {
+      throw new ForbiddenException();
+    }
+
     return this.copyService.createCopy(
       {
         dateAdded: new Date(),
@@ -1231,11 +1246,19 @@ export class LegacyController {
   @UseGuards(JwtAuthGuard, PrizeEntryGuard)
   @ApiOkResponse({ type: LegacyResponseDto })
   @Get('org/:orgId/con/:conId/prizeEntryCheckouts')
-  async getPrizeEntries(@Query('badgeId') badgeId: string) {
+  async getPrizeEntries(
+    @Param('conId') conId: number,
+    @Query('badgeId') badgeId: string,
+    @Req() request: any,
+  ) {
     this.logger.log(`Getting prize entries for badgeId=${badgeId}`);
     const prizeEntries = await this.checkOutService.getAttendeePrizeEntries(
       badgeId,
       this.ctx,
+      {
+        conventionId: Number(conId),
+        attendeeUserId: prizeEntryAttendeeUserId(request),
+      },
     );
     this.logger.log(
       `${prizeEntries?.length} prize entries found for badgeId=${badgeId}`,
@@ -1365,7 +1388,11 @@ export class LegacyController {
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: CheckOutEntity })
   @Post('org/:orgId/con/:conId/plays')
-  async submitPrizeEntry(@Body() entry: LegacySubmitPrizeEntryDto) {
+  async submitPrizeEntry(
+    @Param('conId') conId: number,
+    @Body() entry: LegacySubmitPrizeEntryDto,
+    @Req() request: any,
+  ) {
     this.logger.log(
       `Submitting prize entry for checkoutId=${entry.checkoutId}`,
     );
@@ -1380,6 +1407,10 @@ export class LegacyController {
         };
       }),
       this.ctx,
+      {
+        conventionId: Number(conId),
+        attendeeUserId: prizeEntryAttendeeUserId(request),
+      },
     );
   }
 
@@ -1397,7 +1428,7 @@ export class LegacyController {
 
     if (buffer === undefined) {
       this.logger.error(`Missing file`);
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
 
     const fields = file?.fields as any;
@@ -1413,7 +1444,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, OrganizationWriteGuard)
+  @UseGuards(JwtAuthGuard, OrganizationWriteGuard, ConventionWriteGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: CollectionEntity })
   @Post('org/:orgId/con/:conId/addCollection')
@@ -1425,6 +1456,15 @@ export class LegacyController {
     this.logger.log(
       `Creating collection with name=${collection.name}, allowWinning=${collection.allowWinning}`,
     );
+
+    const con = await this.conventionService.convention(
+      { id: Number(conId) },
+      this.ctx,
+    );
+    if (con?.organizationId !== Number(orgId)) {
+      throw new ForbiddenException();
+    }
+
     return this.collectionService.createCollection(
       Number(orgId),
       Number(conId),
@@ -1434,7 +1474,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, OrganizationWriteGuard)
+  @UseGuards(JwtAuthGuard, OrganizationWriteGuard, CollectionWriteGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: CollectionEntity })
   @Post('org/:orgId/con/:conId/collection/:colId')
@@ -1444,6 +1484,7 @@ export class LegacyController {
     @Body() collection: CreateCollectionDto,
   ) {
     this.logger.log(`Updating collection with orgId=${orgId}, colId=${colId}`);
+
     return this.collectionService.updateCollection(
       Number(colId),
       collection.name,
@@ -1637,7 +1678,7 @@ export class LegacyController {
 
     if (buffer === undefined) {
       this.logger.error(`Missing file`);
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
     this.logger.log(`Validated file input; uploading copies`);
 
@@ -1667,7 +1708,7 @@ export class LegacyController {
 
     if (buffer === undefined) {
       this.logger.error(`Missing file`);
-      return Promise.reject('missing file');
+      return Promise.reject(new BadRequestException('missing file'));
     }
 
     this.logger.log(
@@ -1707,7 +1748,7 @@ export class LegacyController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, CollectionReadGuard)
+  @UseGuards(JwtAuthGuard, CollectionWriteGuard)
   @ApiOkResponse({
     description: 'CSV text of plays plus the collection name.',
     schema: {
@@ -1741,30 +1782,13 @@ export class LegacyController {
           co.checkIn,
         ];
       }),
+      csvFormulaSafeOptions,
     );
 
     return {
       csvText: csv,
       collectionName: collName,
     };
-  }
-
-  @UseGuards(JwtAuthGuard, ConventionReadGuard)
-  @ApiOkResponse({ type: AttendeeEntity })
-  @Get('org/:orgId/con/:conId/attendees/badgeNumber/:badgeNumber')
-  async getAttendeeByBadgeNumber(
-    @Param('conId') conId: number,
-    @Param('badgeNumber') badgeNumber: string,
-  ) {
-    return this.attendeeService.attendee(
-      {
-        conventionId_badgeNumber: {
-          badgeNumber: badgeNumber,
-          conventionId: Number(conId),
-        },
-      },
-      this.ctx,
-    );
   }
 
   @UseGuards(JwtAuthGuard, ConventionWriteGuard)

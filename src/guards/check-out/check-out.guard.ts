@@ -4,6 +4,20 @@ import { Context } from '../../services/prisma/context';
 import { ConventionService } from '../../services/convention/convention.service';
 import { OrganizationService } from '../../services/organization/organization.service';
 
+/**
+ * Staff (admin / geekGuide) access to check-out and check-in routes.
+ *
+ * Every route carries an org (`:id` or `:orgId`) and a convention (`:conId`);
+ * the convention must belong to the org and the caller must be staff there.
+ *
+ * Routes that also take a collection (`:colId`, the dashboard's
+ * `organization/:id/con/:conId/col/:colId/...` routes) look copies up by
+ * (collectionId, barcode), so the collection must belong to that org and be
+ * attached to that convention, or a caller could reach another org's copies.
+ * Legacy routes take no collection: they resolve copies by
+ * (organizationId, barcode/label) and attendees by conventionId, both of which
+ * this guard has already tied to the caller, so there is nothing more to check.
+ */
 @Injectable()
 export class CheckOutGuard implements CanActivate {
   ctx: Context;
@@ -52,6 +66,34 @@ export class CheckOutGuard implements CanActivate {
 
     if (convention?.organizationId !== Number(organizationId)) {
       return false;
+    }
+
+    // Only the dashboard routes carry a collection; see the class comment.
+    const collectionId = context.getArgByIndex(0).params?.colId;
+    if (collectionId !== undefined) {
+      if (Number.isNaN(Number(collectionId))) {
+        return false;
+      }
+
+      const collection = await this.ctx.prisma.collection.findUnique({
+        where: { id: Number(collectionId) },
+        select: {
+          organizationId: true,
+          archived: true,
+          conventions: { select: { conventionId: true } },
+        },
+      });
+
+      if (
+        !collection ||
+        collection.archived ||
+        collection.organizationId !== Number(organizationId) ||
+        !collection.conventions.some(
+          (c) => c.conventionId === Number(conventionId),
+        )
+      ) {
+        return false;
+      }
     }
 
     const users = convention?.users?.filter(

@@ -51,6 +51,14 @@ describe('CheckOutGuard', () => {
 
     guard = module.get<CheckOutGuard>(CheckOutGuard);
     guard.ctx = mockCtx;
+
+    // By default the route's :colId is an active collection of org 1 that is
+    // attached to convention 1; the collection-scoping tests override this.
+    mockCtx.prisma.collection.findUnique.mockResolvedValue({
+      organizationId: 1,
+      archived: false,
+      conventions: [{ conventionId: 1 }],
+    } as any);
   });
 
   it('should be defined', () => {
@@ -434,6 +442,88 @@ describe('CheckOutGuard', () => {
       expect(mockCtx.prisma.organization.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 1 } }),
       );
+    });
+  });
+
+  describe('collection scoping', () => {
+    const staffRequest = (params: Record<string, unknown>) =>
+      createMock<ExecutionContext>({
+        getArgByIndex: () => ({
+          user: { user: { id: 1, superAdmin: false } },
+          params,
+        }),
+      });
+
+    beforeEach(() => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue(
+        buildConvention({
+          users: [{ id: 99, userId: 1, admin: false, geekGuide: true }],
+        }),
+      );
+    });
+
+    it("allows a collection of the route's org attached to the convention", async () => {
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 1 })),
+      ).resolves.toBe(true);
+    });
+
+    it('rejects a collection belonging to another org', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 2,
+        archived: false,
+        conventions: [{ conventionId: 1 }],
+      } as any);
+
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 7 })),
+      ).resolves.toBe(false);
+    });
+
+    it('rejects a collection not attached to the convention', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 1,
+        archived: false,
+        conventions: [{ conventionId: 2 }],
+      } as any);
+
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 7 })),
+      ).resolves.toBe(false);
+    });
+
+    it('rejects an archived collection', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        organizationId: 1,
+        archived: true,
+        conventions: [{ conventionId: 1 }],
+      } as any);
+
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 7 })),
+      ).resolves.toBe(false);
+    });
+
+    it('rejects a collection that does not exist', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue(null);
+
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 7 })),
+      ).resolves.toBe(false);
+    });
+
+    it('rejects a non-numeric collection id without querying', async () => {
+      await expect(
+        guard.canActivate(staffRequest({ id: 1, conId: 1, colId: 'abc' })),
+      ).resolves.toBe(false);
+      expect(mockCtx.prisma.collection.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('skips the collection check on legacy routes (no :colId)', async () => {
+      await expect(
+        guard.canActivate(staffRequest({ orgId: 1, conId: 1 })),
+      ).resolves.toBe(true);
+      expect(mockCtx.prisma.collection.findUnique).not.toHaveBeenCalled();
     });
   });
 });

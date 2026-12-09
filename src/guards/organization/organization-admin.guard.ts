@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { OrganizationService } from '../../services/organization/organization.service';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
+import { ConventionService } from '../../services/convention/convention.service';
 
 @Injectable()
 export class OrganizationAdminGuard implements CanActivate {
@@ -11,6 +12,7 @@ export class OrganizationAdminGuard implements CanActivate {
 
   constructor(
     private readonly organizationService: OrganizationService,
+    private readonly conventionService: ConventionService,
     private readonly prismaService: PrismaService,
   ) {
     this.ctx = {
@@ -21,6 +23,7 @@ export class OrganizationAdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const user = context.getArgByIndex(0).user?.user;
     let orgId = context.getArgByIndex(0).params?.id;
+    const conId = context.getArgByIndex(0).params?.conId;
 
     if (!user) {
       return false;
@@ -36,6 +39,19 @@ export class OrganizationAdminGuard implements CanActivate {
 
     if (!orgId) {
       orgId = context.getArgByIndex(0).body?.organizationId;
+    }
+
+    if (conId) {
+      const convention = await this.conventionService.convention(
+        { id: Number(conId) },
+        this.ctx,
+      );
+
+      if (orgId && Number(orgId) !== convention?.organizationId) {
+        return false;
+      }
+
+      orgId = convention?.organizationId;
     }
 
     if (!orgId) {

@@ -6,7 +6,11 @@ import {
   MockContext,
   createMockContext,
 } from '../../services/prisma/context';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 
 describe('LegacyController', () => {
   let controller: LegacyController;
@@ -165,6 +169,10 @@ describe('LegacyController', () => {
         organizationId: 1,
       };
 
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 1,
+      } as any);
       mockCtx.prisma.copy.upsert.mockResolvedValue(copy);
 
       const bigResponse = await controller.addCopy(1, 1, {
@@ -175,6 +183,25 @@ describe('LegacyController', () => {
       });
 
       expect(bigResponse?.winnable).toBeTruthy();
+    });
+
+    it("rejects a collection from another org than the route's", async () => {
+      // An admin of both orgs passes both guards; the handler must still
+      // refuse to create an org-1 copy inside org 2's collection.
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 2,
+      } as any);
+
+      await expect(
+        controller.addCopy(1, 1, {
+          libraryId: 1,
+          title: 'Test Title',
+          winnable: false,
+          comments: '',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockCtx.prisma.copy.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -1898,7 +1925,9 @@ describe('LegacyController', () => {
         submitted: false,
       });
 
-      expect(controller.checkinCopy(1, 1, '1')).rejects.toBe('copy not found');
+      await expect(controller.checkinCopy(1, 1, '1')).rejects.toThrow(
+        'copy not found',
+      );
     });
 
     it('should fail to check in a copy', async () => {
@@ -1990,7 +2019,7 @@ describe('LegacyController', () => {
         submitted: false,
       });
 
-      expect(controller.checkinCopy(1, 1, '*00001*')).rejects.toBe(
+      await expect(controller.checkinCopy(1, 1, '*00001*')).rejects.toThrow(
         'copy not found',
       );
     });
@@ -2254,12 +2283,29 @@ describe('LegacyController', () => {
 
       mockCtx.prisma.checkOut.findMany.mockResolvedValue(many);
 
-      expect(controller.getPrizeEntries('1')).resolves.toBeTruthy();
+      await expect(
+        controller.getPrizeEntries(1, '1', {
+          prizeEntryRole: 'staff',
+          user: { user: { id: 1 } },
+        }),
+      ).resolves.toBeTruthy();
     });
   });
 
   describe('submitPrizeEntries', () => {
-    it('should submit', async () => {
+    const entry = {
+      checkoutId: 1,
+      players: [
+        {
+          id: 1,
+          name: 'Test Player',
+          rating: 5,
+          wantsToWin: true,
+        },
+      ],
+    };
+
+    const mockSubmittableCheckOut = (attendeeUserId: number | null) => {
       const checkOut = {
         id: 1,
         checkIn: new Date(),
@@ -2267,27 +2313,67 @@ describe('LegacyController', () => {
         attendeeId: 1,
         submitted: false,
         copyId: 1,
+        attendee: { id: 1, conventionId: 1, userId: attendeeUserId },
       };
+      mockCtx.prisma.checkOut.findUnique.mockResolvedValue(checkOut as any);
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+      mockCtx.prisma.$transaction.mockImplementation(((fn: any) =>
+        fn(mockCtx.prisma)) as any);
+      mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 1 });
+      mockCtx.prisma.player.createMany.mockResolvedValue({ count: 1 });
+    };
 
-      mockCtx.prisma.checkOut.findUnique.mockResolvedValue(checkOut);
-      mockCtx.prisma.player.createMany.mockResolvedValue({
-        count: 1,
-      });
-      mockCtx.prisma.checkOut.update.mockResolvedValue(checkOut);
+    it('should submit for staff', async () => {
+      mockSubmittableCheckOut(null);
 
-      expect(
-        controller.submitPrizeEntry({
-          checkoutId: 1,
-          players: [
-            {
-              id: 1,
-              name: 'Test Player',
-              rating: 5,
-              wantsToWin: true,
-            },
-          ],
+      await expect(
+        controller.submitPrizeEntry(1, entry, {
+          prizeEntryRole: 'staff',
+          user: { user: { id: 99 } },
         }),
-      ).toBeTruthy();
+      ).resolves.not.toBeUndefined();
+    });
+
+    it('lets an attendee submit their own checkout', async () => {
+      mockSubmittableCheckOut(7);
+
+      await expect(
+        controller.submitPrizeEntry(1, entry, {
+          prizeEntryRole: 'attendee',
+          user: { user: { id: 7 } },
+        }),
+      ).resolves.not.toBeUndefined();
+    });
+
+    it("rejects an attendee submitting someone else's checkout", async () => {
+      mockSubmittableCheckOut(8);
+
+      await expect(
+        controller.submitPrizeEntry(1, entry, {
+          prizeEntryRole: 'attendee',
+          user: { user: { id: 7 } },
+        }),
+      ).rejects.toThrow('not your checkout');
+      expect(mockCtx.prisma.player.createMany).not.toHaveBeenCalled();
+    });
+
+    it('treats a request the guard did not label as attendee-only', async () => {
+      mockSubmittableCheckOut(8);
+
+      await expect(
+        controller.submitPrizeEntry(1, entry, { user: { user: { id: 7 } } }),
+      ).rejects.toThrow('not your checkout');
+    });
+
+    it('rejects a checkout from another convention', async () => {
+      mockSubmittableCheckOut(null);
+
+      await expect(
+        controller.submitPrizeEntry(2, entry, {
+          prizeEntryRole: 'staff',
+          user: { user: { id: 99 } },
+        }),
+      ).rejects.toThrow('checkout not found');
     });
   });
 
@@ -2342,7 +2428,26 @@ describe('LegacyController', () => {
   });
 
   describe('addCollection', () => {
+    it("rejects a convention from another org than the route's", async () => {
+      // A convention-level admin of org 2's convention passes
+      // ConventionWriteGuard; the handler must still refuse to attach an
+      // org-1 collection to it.
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 2,
+      } as any);
+
+      await expect(
+        controller.addCollection(1, 1, { name: 'New', allowWinning: true }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockCtx.prisma.collection.create).not.toHaveBeenCalled();
+    });
+
     it('should create a collection', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 1,
+      } as any);
       mockCtx.prisma.collection.create.mockResolvedValue({
         id: 1,
         name: 'New',
@@ -2442,18 +2547,6 @@ describe('LegacyController', () => {
     });
   });
 
-  describe('getAttendeeByBadgeNumber', () => {
-    it('should look up an attendee by convention and badge number', async () => {
-      mockCtx.prisma.attendee.findUnique.mockResolvedValue({ id: 1 } as any);
-
-      const attendee = await controller.getAttendeeByBadgeNumber(1, '101');
-
-      expect(attendee?.id).toBe(1);
-      const args = mockCtx.prisma.attendee.findUnique.mock.calls[0][0] as any;
-      expect(args.where.conventionId_badgeNumber.badgeNumber).toBe('101');
-    });
-  });
-
   describe('badgeTransfer', () => {
     it('should delegate to the attendee service', async () => {
       mockCtx.prisma.attendee.update.mockResolvedValue({ id: 1 } as any);
@@ -2493,6 +2586,26 @@ describe('LegacyController', () => {
   });
 
   describe('exportPlaysByCollectionId', () => {
+    it('escapes spreadsheet formulas in game and badge names', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([
+        {
+          id: 1,
+          checkOut: new Date(),
+          checkIn: null,
+          copy: {
+            game: { name: '-2+3' },
+            barcodeLabel: '1',
+            collection: { name: 'Library' },
+          },
+          attendee: { badgeName: '=cmd|calc' },
+        },
+      ] as any);
+
+      const result = await controller.exportPlaysByCollectionId(1, 2);
+
+      expect(result.csvText.startsWith("'-2+3,1,'=cmd|calc,")).toBe(true);
+    });
+
     it('should build a csv export for the collection', async () => {
       mockCtx.prisma.checkOut.findMany.mockResolvedValue([
         {
@@ -2519,7 +2632,7 @@ describe('LegacyController', () => {
     it('should reject when the file is missing', async () => {
       const req = { file: () => null } as any;
 
-      await expect(controller.importCollection(req, 1)).rejects.toBe(
+      await expect(controller.importCollection(req, 1)).rejects.toThrow(
         'missing file',
       );
     });
@@ -2545,7 +2658,7 @@ describe('LegacyController', () => {
     it('should reject when the file is missing', async () => {
       const req = { file: () => null } as any;
 
-      await expect(controller.uploadCopies(req, 1, 2)).rejects.toBe(
+      await expect(controller.uploadCopies(req, 1, 2)).rejects.toThrow(
         'missing file',
       );
     });
@@ -2568,7 +2681,7 @@ describe('LegacyController', () => {
     it('should reject when the file is missing', async () => {
       const req = { file: () => null } as any;
 
-      await expect(controller.importAttendees(req, 1)).rejects.toBe(
+      await expect(controller.importAttendees(req, 1)).rejects.toThrow(
         'missing file',
       );
     });

@@ -875,6 +875,31 @@ describe('ConventionService', () => {
   });
 
   describe('exportBadgeFile', () => {
+    it('escapes spreadsheet formulas in attendee-supplied cells', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([
+        {
+          badgeName: '=HYPERLINK("http://evil","click")',
+          badgeType: { name: 'Attendee' },
+          badgeNumber: '1',
+          barcode: '*000001*',
+          pronouns: { pronouns: '@pronoun' },
+          merch: '+shirt',
+          registrationCode: 'code',
+        },
+      ] as any);
+
+      const file = await service.exportBadgeFile(1, ctx);
+      const chunks: Buffer[] = [];
+      for await (const chunk of file.getStream()) {
+        chunks.push(Buffer.from(chunk));
+      }
+      const row = Buffer.concat(chunks).toString().trim().split('\n')[1];
+
+      expect(row).toBe(
+        `"'=HYPERLINK(""http://evil"",""click"")",Attendee,1,*000001*,'@pronoun,'+shirt,code,https://library.geekway.com/qr/code`,
+      );
+    });
+
     it('should export a badge file', async () => {
       mockCtx.prisma.attendee.findMany.mockResolvedValue([
         {

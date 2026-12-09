@@ -19,16 +19,22 @@ export class PrizeEntryGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext) {
-    const user = context.getArgByIndex(0).user?.user;
-    let organizationId = context.getArgByIndex(0).params?.id;
-    const collectionId = context.getArgByIndex(0).params?.colId;
-    const conventionId = context.getArgByIndex(0).params?.conId;
+    const request = context.getArgByIndex(0);
+    const user = request.user?.user;
+    let organizationId = request.params?.id;
+    const conventionId = request.params?.conId;
 
     if (!user) {
       return false;
     }
 
+    // Record which authority let the caller in so handlers can narrow what an
+    // attendee may touch. Anything other than 'staff' (including absent) must
+    // be treated as attendee-only, so a missing label fails closed.
+    request.prizeEntryRole = undefined;
+
     if (user.superAdmin) {
+      request.prizeEntryRole = 'staff' satisfies PrizeEntryRole;
       return true;
     }
 
@@ -55,16 +61,16 @@ export class PrizeEntryGuard implements CanActivate {
       return false;
     }
 
-    const users = convention?.users?.filter(
-      (u) =>
-        u.userId === user.id &&
-        (u.admin || u.geekGuide || u.attendee || u.kiosk),
-    );
+    const conUsers =
+      convention?.users?.filter((u) => u.userId === user.id) ?? [];
 
-    if (users && users.length > 0) {
+    if (conUsers.some((u) => u.admin || u.geekGuide || u.kiosk)) {
+      request.prizeEntryRole = 'staff' satisfies PrizeEntryRole;
       return true;
     }
 
+    // Org-level staff is checked before falling back to the convention
+    // attendee role, so someone who is both is treated as staff.
     const organization = await this.organizationService.organizationWithUsers(
       {
         id: Number(organizationId),
@@ -73,6 +79,7 @@ export class PrizeEntryGuard implements CanActivate {
     );
 
     if (organization?.ownerId === user.id) {
+      request.prizeEntryRole = 'staff' satisfies PrizeEntryRole;
       return true;
     }
 
@@ -81,9 +88,31 @@ export class PrizeEntryGuard implements CanActivate {
     );
 
     if (orgUsers && orgUsers.length > 0) {
+      request.prizeEntryRole = 'staff' satisfies PrizeEntryRole;
+      return true;
+    }
+
+    if (conUsers.some((u) => u.attendee)) {
+      request.prizeEntryRole = 'attendee' satisfies PrizeEntryRole;
       return true;
     }
 
     return false;
   }
+}
+
+export type PrizeEntryRole = 'staff' | 'attendee';
+
+/**
+ * The user id to restrict prize-entry access to, given a request that passed
+ * PrizeEntryGuard: undefined for staff, the caller's own id otherwise. Fails
+ * closed: a request the guard didn't label is treated as attendee-only.
+ */
+export function prizeEntryAttendeeUserId(request: any): number | undefined {
+  if (request?.prizeEntryRole === 'staff') {
+    return undefined;
+  }
+  // -1 matches no user, so a request with no resolved user id sees nothing
+  // rather than everything.
+  return request?.user?.user?.id ?? -1;
 }

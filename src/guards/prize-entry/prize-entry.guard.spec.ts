@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext } from '@nestjs/common';
 import { createMock } from '@golevelup/ts-jest';
-import { PrizeEntryGuard } from './prize-entry.guard';
+import { PrizeEntryGuard, prizeEntryAttendeeUserId } from './prize-entry.guard';
 import { ConventionModule } from '../../modules/convention/convention.module';
 import { OrganizationModule } from '../../modules/organization/organization.module';
 import { PrismaService } from '../../services/prisma/prisma.service';
@@ -241,6 +241,127 @@ describe('PrizeEntryGuard', () => {
       expect(mockCtx.prisma.organization.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 1 } }),
       );
+    });
+  });
+
+  // The guard labels each admitted request so handlers can restrict
+  // attendee-only callers to their own checkouts.
+  describe('prizeEntryRole labeling', () => {
+    const contextFor = (request: any) =>
+      createMock<ExecutionContext>({ getArgByIndex: () => request });
+
+    const org = (users: any[] = [], ownerId = 1) =>
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 1,
+        ownerId,
+        name: 'Geekway to the Test',
+        users,
+      } as any);
+
+    it('labels a superAdmin as staff', async () => {
+      const request: any = {
+        user: { user: { id: 1, superAdmin: true } },
+        params: { orgId: 1, conId: 1 },
+      };
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('staff');
+    });
+
+    it('labels a convention kiosk user as staff', async () => {
+      const request: any = {
+        user: { user: { id: 5, superAdmin: false } },
+        params: { orgId: 1, conId: 1 },
+      };
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        ...convention,
+        users: [{ id: 1, userId: 5, kiosk: true, attendee: true }],
+      });
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('staff');
+    });
+
+    it('labels a convention-only attendee as attendee', async () => {
+      const request: any = {
+        user: { user: { id: 5, superAdmin: false } },
+        params: { orgId: 1, conId: 1 },
+      };
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        ...convention,
+        users: [{ id: 1, userId: 5, attendee: true }],
+      });
+      org();
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('attendee');
+      expect(prizeEntryAttendeeUserId(request)).toBe(5);
+    });
+
+    it('labels an attendee who is also org staff as staff', async () => {
+      const request: any = {
+        user: { user: { id: 5, superAdmin: false } },
+        params: { orgId: 1, conId: 1 },
+      };
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        ...convention,
+        users: [{ id: 1, userId: 5, attendee: true }],
+      });
+      org([{ id: 1, userId: 5, geekGuide: true }]);
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('staff');
+      expect(prizeEntryAttendeeUserId(request)).toBeUndefined();
+    });
+
+    it('labels an attendee who owns the org as staff', async () => {
+      const request: any = {
+        user: { user: { id: 5, superAdmin: false } },
+        params: { orgId: 1, conId: 1 },
+      };
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        ...convention,
+        users: [{ id: 1, userId: 5, attendee: true }],
+      });
+      org([], 5);
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('staff');
+    });
+
+    it('ignores a prizeEntryRole the client tried to supply', async () => {
+      const request: any = {
+        user: { user: { id: 5, superAdmin: false } },
+        params: { orgId: 1, conId: 1 },
+        prizeEntryRole: 'staff',
+      };
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        ...convention,
+        users: [{ id: 1, userId: 5, attendee: true }],
+      });
+      org();
+
+      expect(await guard.canActivate(contextFor(request))).toBe(true);
+      expect(request.prizeEntryRole).toBe('attendee');
+    });
+  });
+
+  describe('prizeEntryAttendeeUserId', () => {
+    it('returns undefined (no restriction) only for staff', () => {
+      expect(
+        prizeEntryAttendeeUserId({
+          prizeEntryRole: 'staff',
+          user: { user: { id: 5 } },
+        }),
+      ).toBeUndefined();
+    });
+
+    it('restricts an unlabeled request to the caller', () => {
+      expect(prizeEntryAttendeeUserId({ user: { user: { id: 5 } } })).toBe(5);
+    });
+
+    it('fails closed when there is no user id', () => {
+      expect(prizeEntryAttendeeUserId({})).toBe(-1);
     });
   });
 });
