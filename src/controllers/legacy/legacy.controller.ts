@@ -43,6 +43,7 @@ import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleExpensive } from '../../guards/auth/rate-limit';
 import { CollectionService } from '../../services/collection/collection.service';
 import { OrganizationWriteGuard } from '../../guards/organization/organization-write.guard';
 import { OrganizationReadGuard } from '../../guards/organization/organization-read.guard';
@@ -1416,6 +1417,7 @@ export class LegacyController {
 
   @UseGuards(JwtAuthGuard, OrganizationWriteGuard)
   @ApiOkResponse({ type: CopyEntity, isArray: true })
+  @ThrottleExpensive()
   @Post('org/:orgId/con/:conId/importCollection')
   async importCollection(
     @Req() request: fastify.FastifyRequest,
@@ -1665,6 +1667,7 @@ export class LegacyController {
     isArray: true,
     description: 'The copies created from the uploaded file.',
   })
+  @ThrottleExpensive()
   @Post('org/:orgId/con/:conId/copycollections/:collId/copies/upload')
   async uploadCopies(
     @Req() request: fastify.FastifyRequest,
@@ -1696,6 +1699,7 @@ export class LegacyController {
     description:
       'Import started in the background; progress is in the server logs.',
   })
+  @ThrottleExpensive()
   @Put('org/:orgId/con/:conId/attendees/import')
   async importAttendees(
     @Req() request: fastify.FastifyRequest,
@@ -1731,6 +1735,7 @@ export class LegacyController {
       'Sync started in the background; progress is in the server logs.',
   })
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ThrottleExpensive()
   @Put('org/:orgId/con/:conId/attendees/sync/tabletopEvents')
   async syncTabletopEvents(
     @Param('conId') conId: number,
@@ -1759,6 +1764,7 @@ export class LegacyController {
       },
     },
   })
+  @ThrottleExpensive()
   @Get('org/:orgId/con/:conId/coll/:collId/exportPlays')
   async exportPlaysByCollectionId(
     @Param('conId') conId: number,

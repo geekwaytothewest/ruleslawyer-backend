@@ -21,6 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
+import { ThrottleGuessable } from '../../guards/auth/rate-limit';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { SuccessEntity } from '../../common/entities/success.entity';
@@ -66,6 +67,7 @@ export class QrController {
       'The badge is already claimed, or the user already holds a badge at this convention.',
   })
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ThrottleGuessable()
   @Post()
   async connectBadgeToAttendee(
     @Body() body: ConnectBadgeDto,

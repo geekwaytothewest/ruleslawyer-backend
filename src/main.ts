@@ -10,13 +10,23 @@ import Fastify from 'fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
+  // TRUST_PROXY_HOPS: how many proxies sit in front of the app, so req.ip is
+  // the real client and not the load balancer. Deployed it is 2 (CloudFront,
+  // then the ALB). Unset (local dev) means no proxy is trusted, so a client
+  // can't spoof its IP with X-Forwarded-For.
+  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+
   // When we build the Fastify instance ourselves (to attach the /api/status
   // log-silencing hook below) and hand it to FastifyAdapter, NestJS does NOT
   // inject its default `routerOptions`. Fastify 5 only populates routerOptions
   // defaults when the key is present, so without this the adapter's sanitizeUrl
   // dereferences `initialConfig.routerOptions` (undefined) and every request
   // throws "Cannot read properties of undefined (reading 'ignoreDuplicateSlashes')".
-  const fastifyInstance = Fastify({ logger: true, routerOptions: {} });
+  const fastifyInstance = Fastify({
+    logger: true,
+    routerOptions: {},
+    trustProxy: trustProxyHops > 0 ? trustProxyHops : false,
+  });
   fastifyInstance.addHook('onRoute', (opts) => {
     if (opts.path === '/api/status') {
       opts.logLevel = 'silent';
