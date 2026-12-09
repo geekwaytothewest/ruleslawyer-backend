@@ -25,7 +25,13 @@ async function bootstrap() {
   const fastifyInstance = Fastify({
     logger: true,
     routerOptions: {},
-    trustProxy: trustProxyHops > 0 ? trustProxyHops : false,
+    // Fastify >=5.12 silently trusts nothing for a numeric trustProxy (it can't
+    // validate the immediate peer), so pass the old hop-count rule explicitly.
+    // Safe only because the ALB accepts traffic solely from CloudFront.
+    trustProxy:
+      trustProxyHops > 0
+        ? (_addr: string, hop: number) => hop < trustProxyHops
+        : false,
   });
   fastifyInstance.addHook('onRoute', (opts) => {
     if (opts.path === '/api/status') {
