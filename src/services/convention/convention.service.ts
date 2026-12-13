@@ -522,7 +522,7 @@ export class ConventionService {
             'Badge Type': a.badgeType?.name,
             'Badge Number': a.badgeNumber,
             Barcode: a.barcode,
-            Pronouns: a.pronouns?.pronouns,
+            Pronouns: a.pronouns?.id !== 4 ? a.pronouns?.pronouns : '',
             Merch: a.merch,
             RegistrationCode: a.registrationCode,
             QRCodeURL: 'https://library.geekway.com/qr/' + a.registrationCode,
