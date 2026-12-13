@@ -900,6 +900,43 @@ describe('ConventionService', () => {
       );
     });
 
+    it('writes the pronoun text, and leaves it blank for pronouns id 4 or none', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([
+        {
+          badgeName: 'a',
+          badgeNumber: '1',
+          pronouns: { id: 1, pronouns: 'She/Her' },
+          registrationCode: 'c1',
+        },
+        {
+          badgeName: 'b',
+          badgeNumber: '2',
+          pronouns: { id: 4, pronouns: 'Hidden' },
+          registrationCode: 'c2',
+        },
+        {
+          badgeName: 'c',
+          badgeNumber: '3',
+          pronouns: null,
+          registrationCode: 'c3',
+        },
+      ] as any);
+
+      const file = await service.exportBadgeFile(1, ctx);
+      const chunks: Buffer[] = [];
+      for await (const chunk of file.getStream()) {
+        chunks.push(Buffer.from(chunk));
+      }
+      const pronounCells = Buffer.concat(chunks)
+        .toString()
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((line) => line.split(',')[4]);
+
+      expect(pronounCells).toEqual(['She/Her', '', '']);
+    });
+
     it('should export a badge file', async () => {
       mockCtx.prisma.attendee.findMany.mockResolvedValue([
         {
