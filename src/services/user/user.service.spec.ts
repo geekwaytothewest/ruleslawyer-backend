@@ -117,4 +117,72 @@ describe('UserService', () => {
       });
     });
   });
+
+  describe('getCheckOutsAndPlays', () => {
+    it("returns the user's checkouts (newest first, with copy and game) and plays", async () => {
+      const checkOuts = [
+        {
+          id: 2,
+          attendeeId: 7,
+          checkOut: new Date('2026-04-11T15:00:00Z'),
+          checkIn: null,
+          copyId: 3,
+          submitted: false,
+          copy: { id: 3, gameId: 4, game: { id: 4, name: 'Azul' } },
+        },
+        {
+          id: 1,
+          attendeeId: 7,
+          checkOut: new Date('2026-04-10T15:00:00Z'),
+          checkIn: new Date('2026-04-10T17:00:00Z'),
+          copyId: null,
+          submitted: true,
+          copy: null,
+        },
+      ] as any;
+      const plays = [
+        { id: 5, checkOutId: 1, attendeeId: 7, rating: 4, wantToWin: true },
+      ] as any;
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue(checkOuts);
+      mockCtx.prisma.player.findMany.mockResolvedValue(plays);
+
+      const result = await service.getCheckOutsAndPlays(9, ctx);
+
+      expect(result).toEqual({ checkOuts, plays });
+      expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith({
+        where: { attendee: { userId: 9 } },
+        orderBy: { checkOut: 'desc' },
+        include: { copy: { include: { game: true } } },
+      });
+      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
+        where: { attendee: { userId: 9 } },
+      });
+    });
+
+    it('returns empty lists when the user has no checkouts or plays', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      mockCtx.prisma.player.findMany.mockResolvedValue([]);
+
+      await expect(service.getCheckOutsAndPlays(9, ctx)).resolves.toEqual({
+        checkOuts: [],
+        plays: [],
+      });
+    });
+
+    it('rejects with the database error when the checkout query fails', async () => {
+      const error = new Error('db down');
+      mockCtx.prisma.checkOut.findMany.mockRejectedValue(error);
+
+      await expect(service.getCheckOutsAndPlays(9, ctx)).rejects.toBe(error);
+      expect(mockCtx.prisma.player.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects with the database error when the play query fails', async () => {
+      const error = new Error('db down');
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      mockCtx.prisma.player.findMany.mockRejectedValue(error);
+
+      await expect(service.getCheckOutsAndPlays(9, ctx)).rejects.toBe(error);
+    });
+  });
 });

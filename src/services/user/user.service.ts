@@ -64,4 +64,22 @@ export class UserService {
   async getUserCount(ctx: Context) {
     return ctx.prisma.user.count();
   }
+
+  async getCheckOutsAndPlays(userId: number, ctx: Context) {
+    try {
+      const checkOuts = await ctx.prisma.checkOut.findMany({
+        where: { attendee: { userId: userId } },
+        orderBy: { checkOut: 'desc' },
+        include: { copy: { include: { game: true } } },
+      });
+
+      const plays = await ctx.prisma.player.findMany({
+        where: { attendee: { userId: userId } },
+      });
+
+      return { checkOuts, plays };
+    } catch (ex) {
+      return Promise.reject(ex);
+    }
+  }
 }
