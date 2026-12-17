@@ -17,13 +17,38 @@ export class CheckOutWithCopyEntity extends CheckOutEntity {
   copy: CopyWithGameEntity | null;
 }
 
+// The only attendee fields exposed for a play's other players: these are other
+// people's attendee records, so legal name, email, barcode, etc. stay out.
+export class PlayerAttendeeEntity {
+  id: number;
+  badgeName: string;
+}
+
+// One player at a play's table, with their badge name.
+export class PlayerWithAttendeeEntity extends PlayerEntity {
+  @ApiProperty({ type: () => PlayerAttendeeEntity })
+  attendee: PlayerAttendeeEntity;
+}
+
+// A play's session: the checkout, its copy and game, and every player recorded.
+export class CheckOutWithCopyAndPlayersEntity extends CheckOutWithCopyEntity {
+  @ApiProperty({ type: () => PlayerWithAttendeeEntity, isArray: true })
+  players: PlayerWithAttendeeEntity[];
+}
+
+// The user's own Player row for a play, with the session it belongs to.
+export class PlayWithCheckOutEntity extends PlayerEntity {
+  @ApiProperty({ type: () => CheckOutWithCopyAndPlayersEntity })
+  checkOut: CheckOutWithCopyAndPlayersEntity;
+}
+
 // A user's library history across all of their badges (attendee records):
-// every checkout, newest first, and every play they were recorded as a player
-// in. Used by GET /user/:id/checkOutsAndPlays.
+// every checkout and every play they were recorded as a player in, both newest
+// first. Used by GET /user/:id/checkOutsAndPlays.
 export class CheckOutsAndPlaysEntity {
   @ApiProperty({ type: () => CheckOutWithCopyEntity, isArray: true })
   checkOuts: CheckOutWithCopyEntity[];
 
-  @ApiProperty({ type: () => PlayerEntity, isArray: true })
-  plays: PlayerEntity[];
+  @ApiProperty({ type: () => PlayWithCheckOutEntity, isArray: true })
+  plays: PlayWithCheckOutEntity[];
 }

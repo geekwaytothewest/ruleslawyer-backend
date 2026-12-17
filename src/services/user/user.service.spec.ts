@@ -119,7 +119,7 @@ describe('UserService', () => {
   });
 
   describe('getCheckOutsAndPlays', () => {
-    it("returns the user's checkouts (newest first, with copy and game) and plays", async () => {
+    it("returns the user's checkouts (newest first, with copy and game) and plays (newest first, with game and players)", async () => {
       const checkOuts = [
         {
           id: 2,
@@ -141,7 +141,34 @@ describe('UserService', () => {
         },
       ] as any;
       const plays = [
-        { id: 5, checkOutId: 1, attendeeId: 7, rating: 4, wantToWin: true },
+        {
+          id: 5,
+          checkOutId: 1,
+          attendeeId: 7,
+          rating: 4,
+          wantToWin: true,
+          checkOut: {
+            ...checkOuts[1],
+            players: [
+              {
+                id: 5,
+                checkOutId: 1,
+                attendeeId: 7,
+                rating: 4,
+                wantToWin: true,
+                attendee: { id: 7, badgeName: 'Ada' },
+              },
+              {
+                id: 6,
+                checkOutId: 1,
+                attendeeId: 8,
+                rating: null,
+                wantToWin: false,
+                attendee: { id: 8, badgeName: 'Grace' },
+              },
+            ],
+          },
+        },
       ] as any;
       mockCtx.prisma.checkOut.findMany.mockResolvedValue(checkOuts);
       mockCtx.prisma.player.findMany.mockResolvedValue(plays);
@@ -156,6 +183,34 @@ describe('UserService', () => {
       });
       expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
         where: { attendee: { userId: 9 } },
+        orderBy: { checkOut: { checkOut: 'desc' } },
+        include: {
+          checkOut: {
+            include: {
+              copy: { include: { game: true } },
+              players: {
+                orderBy: { id: 'asc' },
+                include: {
+                  attendee: { select: { id: true, badgeName: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it("selects only each other player's id and badge name", async () => {
+      // Other players are other people's attendee records: legal name, email,
+      // barcode and badge number must never come back to the requesting user.
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      mockCtx.prisma.player.findMany.mockResolvedValue([]);
+
+      await service.getCheckOutsAndPlays(9, ctx);
+
+      const args = mockCtx.prisma.player.findMany.mock.calls[0][0] as any;
+      expect(args.include.checkOut.include.players.include.attendee).toEqual({
+        select: { id: true, badgeName: true },
       });
     });
 

@@ -73,8 +73,26 @@ export class UserService {
         include: { copy: { include: { game: true } } },
       });
 
+      // Each play carries its session (the checkout), the game played, and
+      // everyone recorded at the table. Other players are other attendees'
+      // records, so only their badge name is selected: never legal name,
+      // email, barcode or badge number.
       const plays = await ctx.prisma.player.findMany({
         where: { attendee: { userId: userId } },
+        orderBy: { checkOut: { checkOut: 'desc' } },
+        include: {
+          checkOut: {
+            include: {
+              copy: { include: { game: true } },
+              players: {
+                orderBy: { id: 'asc' },
+                include: {
+                  attendee: { select: { id: true, badgeName: true } },
+                },
+              },
+            },
+          },
+        },
       });
 
       return { checkOuts, plays };

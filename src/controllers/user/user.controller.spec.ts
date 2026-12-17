@@ -167,9 +167,9 @@ describe('UserController', () => {
       expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { attendee: { userId: 9 } } }),
       );
-      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
-        where: { attendee: { userId: 9 } },
-      });
+      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
     });
 
     it("looks the user up by email when the id is not numeric and queries by the user's id", async () => {
@@ -185,9 +185,9 @@ describe('UserController', () => {
       expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { attendee: { userId: 9 } } }),
       );
-      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
-        where: { attendee: { userId: 9 } },
-      });
+      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
     });
 
     it('returns empty lists when the user has no checkouts or plays', async () => {
