@@ -147,6 +147,7 @@ describe('UserService', () => {
           attendeeId: 7,
           rating: 4,
           wantToWin: true,
+          attendee: { convention: { id: 2, name: 'Geekway 2026' } },
           checkOut: {
             ...checkOuts[1],
             players: [
@@ -185,6 +186,9 @@ describe('UserService', () => {
         where: { attendee: { userId: 9 } },
         orderBy: { checkOut: { checkOut: 'desc' } },
         include: {
+          attendee: {
+            select: { convention: { select: { id: true, name: true } } },
+          },
           checkOut: {
             include: {
               copy: { include: { game: true } },

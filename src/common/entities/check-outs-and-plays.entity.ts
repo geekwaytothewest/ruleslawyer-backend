@@ -36,8 +36,24 @@ export class CheckOutWithCopyAndPlayersEntity extends CheckOutWithCopyEntity {
   players: PlayerWithAttendeeEntity[];
 }
 
-// The user's own Player row for a play, with the session it belongs to.
+// The convention a play was at, identified for grouping and display.
+export class PlayConventionEntity {
+  id: number;
+  name: string;
+}
+
+// The user's own badge on a play, reduced to the convention it was for.
+export class PlayAttendeeEntity {
+  @ApiProperty({ type: () => PlayConventionEntity })
+  convention: PlayConventionEntity;
+}
+
+// The user's own Player row for a play, with the convention it was at and the
+// session it belongs to.
 export class PlayWithCheckOutEntity extends PlayerEntity {
+  @ApiProperty({ type: () => PlayAttendeeEntity })
+  attendee: PlayAttendeeEntity;
+
   @ApiProperty({ type: () => CheckOutWithCopyAndPlayersEntity })
   checkOut: CheckOutWithCopyAndPlayersEntity;
 }

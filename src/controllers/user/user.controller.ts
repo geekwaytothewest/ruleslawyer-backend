@@ -113,7 +113,7 @@ export class UserController {
   @ApiOkResponse({
     type: CheckOutsAndPlaysEntity,
     description:
-      "The user's checkouts (newest first, with copy and game) and plays (newest first, with game and every player's badge name) across all of their badges; both lists are empty if they have none.",
+      "The user's checkouts (newest first, with copy and game) and plays (newest first, with convention, game and every player's badge name) across all of their badges; both lists are empty if they have none.",
   })
   @ApiNotFoundResponse({ description: 'No user with that id or email.' })
   @Get(':id/checkOutsAndPlays')
