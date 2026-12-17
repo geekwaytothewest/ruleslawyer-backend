@@ -15,6 +15,7 @@ import { UserService } from '../../services/user/user.service';
 import { Attendee, User as UserModel } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
 import { AttendeeEntity } from '../../common/entities/attendee.entity';
+import { CheckOutsAndPlaysEntity } from '../../common/entities/check-outs-and-plays.entity';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { UserGuard } from '../../guards/user/user.guard';
 import { Context } from '../../services/prisma/context';
@@ -106,5 +107,39 @@ export class UserController {
     }
 
     return await this.attendeeService.getByUserId(user.id, this.ctx);
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: CheckOutsAndPlaysEntity,
+    description:
+      "The user's checkouts (newest first, with copy and game) and plays (newest first, with convention, game and every player's badge name) across all of their badges; both lists are empty if they have none.",
+  })
+  @ApiNotFoundResponse({ description: 'No user with that id or email.' })
+  @Get(':id/checkOutsAndPlays')
+  async getPlays(@Param('id') id: string): Promise<CheckOutsAndPlaysEntity> {
+    let user: UserModel | null;
+
+    if (!isNaN(Number(id))) {
+      user = await this.userService.user(
+        {
+          id: Number(id),
+        },
+        this.ctx,
+      );
+    } else {
+      user = await this.userService.user(
+        {
+          email: String(id),
+        },
+        this.ctx,
+      );
+    }
+
+    if (!user) {
+      return Promise.reject(new NotFoundException());
+    }
+
+    return this.userService.getCheckOutsAndPlays(user.id, this.ctx);
   }
 }

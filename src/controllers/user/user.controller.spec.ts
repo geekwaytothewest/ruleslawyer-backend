@@ -128,4 +128,87 @@ describe('UserController', () => {
       expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
     });
   });
+
+  describe('getPlays', () => {
+    const user = {
+      id: 9,
+      email: 'ada@geekway.com',
+      name: 'Ada',
+      username: null,
+      superAdmin: false,
+      pronounsId: null,
+    };
+
+    it("returns the user's checkouts and plays, looked up by numeric id", async () => {
+      const checkOuts = [
+        {
+          id: 1,
+          attendeeId: 7,
+          checkOut: new Date('2026-04-10T15:00:00Z'),
+          checkIn: null,
+          copyId: 3,
+          submitted: false,
+          copy: { id: 3, gameId: 4, game: { id: 4, name: 'Azul' } },
+        },
+      ] as any;
+      const plays = [
+        { id: 5, checkOutId: 1, attendeeId: 7, rating: 4, wantToWin: true },
+      ] as any;
+      mockCtx.prisma.user.findUnique.mockResolvedValue(user);
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue(checkOuts);
+      mockCtx.prisma.player.findMany.mockResolvedValue(plays);
+
+      const result = await controller.getPlays('9');
+
+      expect(result).toEqual({ checkOuts, plays });
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 9 } }),
+      );
+      expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
+      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
+    });
+
+    it("looks the user up by email when the id is not numeric and queries by the user's id", async () => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(user);
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      mockCtx.prisma.player.findMany.mockResolvedValue([]);
+
+      await controller.getPlays('ada@geekway.com');
+
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { email: 'ada@geekway.com' } }),
+      );
+      expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
+      expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { attendee: { userId: 9 } } }),
+      );
+    });
+
+    it('returns empty lists when the user has no checkouts or plays', async () => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(user);
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      mockCtx.prisma.player.findMany.mockResolvedValue([]);
+
+      await expect(controller.getPlays('9')).resolves.toEqual({
+        checkOuts: [],
+        plays: [],
+      });
+    });
+
+    it('throws NotFound when the user does not exist', async () => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(controller.getPlays('404')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockCtx.prisma.checkOut.findMany).not.toHaveBeenCalled();
+      expect(mockCtx.prisma.player.findMany).not.toHaveBeenCalled();
+    });
+  });
 });
