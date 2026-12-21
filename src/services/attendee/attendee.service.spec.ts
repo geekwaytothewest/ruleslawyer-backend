@@ -672,6 +672,29 @@ describe('AttendeeService', () => {
     });
   });
 
+  describe('getByUserId', () => {
+    it("returns the user's badges with convention name and pronouns, newest convention first", async () => {
+      const badges = [
+        { id: 2, userId: 9, convention: { id: 2, name: 'Geekway 2026' } },
+        { id: 1, userId: 9, convention: { id: 1, name: 'Geekway 2025' } },
+      ] as any;
+      mockCtx.prisma.attendee.findMany.mockResolvedValue(badges);
+
+      const result = await service.getByUserId(9, ctx);
+
+      expect(result).toBe(badges);
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith({
+        where: { userId: 9 },
+        // Only the convention's id and name: never its logo blobs.
+        include: {
+          convention: { select: { id: true, name: true } },
+          pronouns: true,
+        },
+        orderBy: { convention: { startDate: 'desc' } },
+      });
+    });
+  });
+
   describe('getByUserIdAndConvention', () => {
     it('scopes the lookup to both the user and the convention', async () => {
       const attendee = { id: 3, userId: 9, conventionId: 2 } as any;
