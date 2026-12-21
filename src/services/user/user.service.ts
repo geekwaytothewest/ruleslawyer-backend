@@ -121,6 +121,7 @@ export class UserService {
             select: {
               id: true,
               badgeName: true,
+              badgeNumber: true,
               conventionId: true,
               convention: { select: { id: true, name: true } },
             },

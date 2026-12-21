@@ -248,6 +248,7 @@ describe('UserController', () => {
         attendee: {
           id: 7,
           badgeName: 'Ada',
+          badgeNumber: '7',
           conventionId: 2,
           convention: { id: 2, name: 'Geekway 2026' },
         },
@@ -283,6 +284,7 @@ describe('UserController', () => {
         const args = mockCtx.prisma.checkOut.findFirst.mock.calls[0][0] as any;
         expect(Object.keys(args.include.attendee.select).sort()).toEqual([
           'badgeName',
+          'badgeNumber',
           'convention',
           'conventionId',
           'id',
@@ -321,11 +323,11 @@ describe('UserController', () => {
       it("searches the checkout's convention", async () => {
         mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
         mockCtx.prisma.attendee.findMany.mockResolvedValue([
-          { id: 8, badgeName: 'Grace Hopper' },
+          { id: 8, badgeName: 'Grace Hopper', badgeNumber: '42' },
         ] as any);
 
         await expect(controller.searchPlayers('9', 1, 'gra')).resolves.toEqual({
-          attendees: [{ id: 8, badgeName: 'Grace Hopper' }],
+          attendees: [{ id: 8, badgeName: 'Grace Hopper', badgeNumber: '42' }],
           tooBroad: false,
         });
         for (const [args] of mockCtx.prisma.attendee.findMany.mock.calls) {

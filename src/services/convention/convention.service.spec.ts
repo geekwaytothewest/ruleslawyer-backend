@@ -821,6 +821,7 @@ describe('ConventionService', () => {
           },
         ],
         organizationId: 1,
+        collection: { id: 1, name: 'Play & Win', allowWinning: true },
       };
 
       const attendee = {
@@ -868,7 +869,7 @@ describe('ConventionService', () => {
         submitted: false,
       });
 
-      expect(
+      await expect(
         service.checkOutGame(1, '*000001*', '*000001*', 1, ctx, { userId: 1 }),
       ).resolves.toBeTruthy();
     });

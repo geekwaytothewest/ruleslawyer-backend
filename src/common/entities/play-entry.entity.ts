@@ -10,6 +10,7 @@ import {
 export class PlayEntryAttendeeEntity {
   id: number;
   badgeName: string;
+  badgeNumber: string;
   conventionId: number;
 
   @ApiProperty({ type: () => PlayConventionEntity })
@@ -29,10 +30,12 @@ export class PlayEntryCheckOutEntity extends CheckOutEntity {
 }
 
 // An attendee who can be added as a player: other people's attendee records,
-// so only the id and badge name.
+// so only the id, badge name, and badge number to tell apart people who share
+// a name.
 export class PlayerSearchAttendeeEntity {
   id: number;
   badgeName: string;
+  badgeNumber: string;
 }
 
 // The result of a player search. tooBroad is true when the search matched too

@@ -157,18 +157,19 @@ export class AttendeeService {
   // PLAYER_SEARCH_MIN_LENGTH characters. Same anti-enumeration rule as the
   // legacy prize-entry attendee search: more than PLAYER_SEARCH_MAX_RESULTS
   // matches is refused as too broad, so no single query can pull a large slice
-  // of the attendee list. These are other people's records, so only id and
-  // badge name are returned.
+  // of the attendee list. These are other people's records, so only id, badge
+  // name and badge number are returned (the number tells apart people who share
+  // a name).
   async searchPlayers(
     conventionId: number,
     search: string,
     ctx: Context,
   ): Promise<{
-    attendees: { id: number; badgeName: string }[];
+    attendees: { id: number; badgeName: string; badgeNumber: string }[];
     tooBroad: boolean;
   }> {
     const query = (search ?? '').trim();
-    const select = { id: true, badgeName: true };
+    const select = { id: true, badgeName: true, badgeNumber: true };
     const orderBy = { badgeName: 'asc' } as const;
 
     try {

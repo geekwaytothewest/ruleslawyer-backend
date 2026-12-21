@@ -59,6 +59,7 @@ export class CopyService {
               checkOut: 'desc',
             },
           },
+          collection: true,
         },
       });
     } catch (ex) {

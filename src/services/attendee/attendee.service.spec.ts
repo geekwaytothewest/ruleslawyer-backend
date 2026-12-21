@@ -825,7 +825,11 @@ describe('AttendeeService', () => {
   });
 
   describe('searchPlayers', () => {
-    const person = (id: number, badgeName: string) => ({ id, badgeName });
+    const person = (id: number, badgeName: string) => ({
+      id,
+      badgeName,
+      badgeNumber: String(100 + id),
+    });
 
     it('returns nothing for an empty search without querying', async () => {
       await expect(service.searchPlayers(1, '   ', ctx)).resolves.toEqual({
@@ -835,7 +839,7 @@ describe('AttendeeService', () => {
       expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
     });
 
-    it('finds an exact badge number first, selecting only id and badge name', async () => {
+    it('finds an exact badge number first, selecting only id, badge name and number', async () => {
       mockCtx.prisma.attendee.findMany.mockResolvedValueOnce([
         person(7, 'Ada Lovelace'),
       ] as any);
@@ -848,7 +852,7 @@ describe('AttendeeService', () => {
       expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { conventionId: 1, badgeNumber: '42' },
-          select: { id: true, badgeName: true },
+          select: { id: true, badgeName: true, badgeNumber: true },
         }),
       );
     });
@@ -876,7 +880,7 @@ describe('AttendeeService', () => {
               { badgeName: { contains: 'lov', mode: 'insensitive' } },
             ],
           },
-          select: { id: true, badgeName: true },
+          select: { id: true, badgeName: true, badgeNumber: true },
         }),
       );
     });

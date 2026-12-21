@@ -48,6 +48,7 @@ describe('CheckOutService', () => {
           },
         ],
         organizationId: 1,
+        collection: { id: 1, name: 'Play & Win', allowWinning: true },
       };
 
       const attendee = {
@@ -95,11 +96,78 @@ describe('CheckOutService', () => {
         submitted: false,
       });
 
-      expect(
+      await expect(
         service.checkOut(1, '*00001*', 1, '*000001*', false, ctx, {
           userId: 1,
         }),
       ).resolves.toBeTruthy();
+
+      // A Play & Win copy's checkout waits for its play to be submitted.
+      expect(mockCtx.prisma.checkOut.create).toHaveBeenCalledWith({
+        data: {
+          copyId: 1,
+          checkOut: expect.any(Date),
+          attendeeId: 1,
+          submitted: false,
+        },
+      });
+    });
+
+    it('marks a checkout of a copy outside Play & Win as already submitted', async () => {
+      // Minimal shapes: an available copy in a collection that doesn't allow
+      // winning, and an attendee with nothing checked out.
+      mockCtx.prisma.copy.findUnique.mockResolvedValue({
+        id: 2,
+        checkOuts: [],
+        collection: { id: 3, name: 'Library', allowWinning: false },
+      } as any);
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        id: 4,
+        checkOuts: [],
+      } as any);
+      mockCtx.prisma.checkOut.create.mockResolvedValue({ id: 5 } as any);
+
+      await expect(
+        service.checkOut(3, '*00002*', 1, '*000004*', false, ctx, {
+          userId: 1,
+        }),
+      ).resolves.toEqual({ id: 5 });
+
+      // No play can be entered for it, so it never waits on one.
+      expect(mockCtx.prisma.checkOut.create).toHaveBeenCalledWith({
+        data: {
+          copyId: 2,
+          checkOut: expect.any(Date),
+          attendeeId: 4,
+          submitted: true,
+        },
+      });
+    });
+
+    it('looks the copy up with its collection', async () => {
+      mockCtx.prisma.copy.findUnique.mockResolvedValue({
+        id: 2,
+        checkOuts: [],
+        collection: { id: 3, name: 'Play & Win', allowWinning: true },
+      } as any);
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        id: 4,
+        checkOuts: [],
+      } as any);
+      mockCtx.prisma.checkOut.create.mockResolvedValue({ id: 5 } as any);
+
+      await service.checkOut(3, '*00002*', 1, '*000004*', false, ctx, {
+        userId: 1,
+      });
+
+      expect(mockCtx.prisma.copy.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            collectionId_barcode: { collectionId: 3, barcode: '*00002*' },
+          },
+          include: expect.objectContaining({ collection: true }),
+        }),
+      );
     });
 
     it('should reject a bad copy', async () => {
