@@ -1,17 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CheckOutEntity } from './check-out.entity';
-import { CollectionEntity } from './collection.entity';
 import {
-  CopyWithGameEntity,
+  CopyWithGameAndCollectionEntity,
   PlayConventionEntity,
 } from './check-outs-and-plays.entity';
-
-// A borrowed copy with its game and its collection. The collection says whether
-// a play of this copy counts toward Play & Win (allowWinning).
-export class CopyWithGameAndCollectionEntity extends CopyWithGameEntity {
-  @ApiProperty({ type: () => CollectionEntity })
-  collection: CollectionEntity;
-}
 
 // The user's own badge on the checkout: who they are at the table, and which
 // convention the play is entered for.

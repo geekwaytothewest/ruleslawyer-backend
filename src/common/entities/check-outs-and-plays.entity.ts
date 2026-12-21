@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CheckOutEntity } from './check-out.entity';
+import { CollectionEntity } from './collection.entity';
 import { CopyEntity } from './copy.entity';
 import { GameEntity } from './game.entity';
 import { PlayerEntity } from './player.entity';
@@ -10,11 +11,18 @@ export class CopyWithGameEntity extends CopyEntity {
   game: GameEntity;
 }
 
-// A CheckOut with its borrowed copy and that copy's game. copy is null when the
-// checkout has no copy linked (CheckOut.copyId is optional).
+// A Copy with its game and its collection. The collection says whether a play
+// of this copy counts toward Play & Win (allowWinning).
+export class CopyWithGameAndCollectionEntity extends CopyWithGameEntity {
+  @ApiProperty({ type: () => CollectionEntity })
+  collection: CollectionEntity;
+}
+
+// A CheckOut with its borrowed copy and that copy's game and collection. copy
+// is null when the checkout has no copy linked (CheckOut.copyId is optional).
 export class CheckOutWithCopyEntity extends CheckOutEntity {
-  @ApiProperty({ type: () => CopyWithGameEntity, nullable: true })
-  copy: CopyWithGameEntity | null;
+  @ApiProperty({ type: () => CopyWithGameAndCollectionEntity, nullable: true })
+  copy: CopyWithGameAndCollectionEntity | null;
 }
 
 // The only attendee fields exposed for a play's other players: these are other
@@ -60,7 +68,7 @@ export class PlayWithCheckOutEntity extends PlayerEntity {
 
 // A user's library history across all of their badges (attendee records):
 // every checkout and every play they were recorded as a player in, both newest
-// first. Used by GET /user/:id/checkOutsAndPlays.
+// first, each copy with its game and collection. Used by GET /user/:id/checkOutsAndPlays.
 export class CheckOutsAndPlaysEntity {
   @ApiProperty({ type: () => CheckOutWithCopyEntity, isArray: true })
   checkOuts: CheckOutWithCopyEntity[];

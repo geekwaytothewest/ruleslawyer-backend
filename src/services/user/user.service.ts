@@ -70,7 +70,8 @@ export class UserService {
       const checkOuts = await ctx.prisma.checkOut.findMany({
         where: { attendee: { userId: userId } },
         orderBy: { checkOut: 'desc' },
-        include: { copy: { include: { game: true } } },
+        // The collection says whether a play can be entered (allowWinning).
+        include: { copy: { include: { game: true, collection: true } } },
       });
 
       // Each play carries the convention it was at (via the user's own badge),
@@ -87,7 +88,7 @@ export class UserService {
           },
           checkOut: {
             include: {
-              copy: { include: { game: true } },
+              copy: { include: { game: true, collection: true } },
               players: {
                 orderBy: { id: 'asc' },
                 include: {

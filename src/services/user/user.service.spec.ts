@@ -180,7 +180,7 @@ describe('UserService', () => {
       expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith({
         where: { attendee: { userId: 9 } },
         orderBy: { checkOut: 'desc' },
-        include: { copy: { include: { game: true } } },
+        include: { copy: { include: { game: true, collection: true } } },
       });
       expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
         where: { attendee: { userId: 9 } },
@@ -191,7 +191,7 @@ describe('UserService', () => {
           },
           checkOut: {
             include: {
-              copy: { include: { game: true } },
+              copy: { include: { game: true, collection: true } },
               players: {
                 orderBy: { id: 'asc' },
                 include: {
