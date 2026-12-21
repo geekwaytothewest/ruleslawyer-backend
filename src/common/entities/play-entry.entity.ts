@@ -17,18 +17,6 @@ export class PlayEntryAttendeeEntity {
   convention: PlayConventionEntity;
 }
 
-// One of the user's own checkouts, with what is needed to enter a play for it.
-// A play can be entered once the copy is checked in (checkIn set), only once
-// (submitted false), and only for a copy in a Play & Win collection
-// (copy.collection.allowWinning). Used by GET /user/:id/play/:checkOutId.
-export class PlayEntryCheckOutEntity extends CheckOutEntity {
-  @ApiProperty({ type: () => CopyWithGameAndCollectionEntity, nullable: true })
-  copy: CopyWithGameAndCollectionEntity | null;
-
-  @ApiProperty({ type: () => PlayEntryAttendeeEntity })
-  attendee: PlayEntryAttendeeEntity;
-}
-
 // An attendee who can be added as a player: other people's attendee records,
 // so only the id, badge name, and badge number to tell apart people who share
 // a name.
@@ -36,6 +24,37 @@ export class PlayerSearchAttendeeEntity {
   id: number;
   badgeName: string;
   badgeNumber: string;
+}
+
+// A player already entered on the checkout's play, for editing it.
+export class PlayEntryPlayerEntity {
+  attendeeId: number;
+
+  @ApiProperty({ type: Number, nullable: true })
+  rating: number | null;
+
+  wantToWin: boolean;
+
+  @ApiProperty({ type: () => PlayerSearchAttendeeEntity })
+  attendee: PlayerSearchAttendeeEntity;
+}
+
+// One of the user's own checkouts, with what is needed to enter or edit a play
+// for it. Only for a copy in a Play & Win collection
+// (copy.collection.allowWinning), once the copy is checked in (checkIn set). A
+// play is entered once (submitted false until then) and can then be edited:
+// players lists who was entered, in the order entered, and is empty until
+// then. A submitted checkout with no players was made outside Play & Win and
+// has no play. Used by GET /user/:id/play/:checkOutId.
+export class PlayEntryCheckOutEntity extends CheckOutEntity {
+  @ApiProperty({ type: () => CopyWithGameAndCollectionEntity, nullable: true })
+  copy: CopyWithGameAndCollectionEntity | null;
+
+  @ApiProperty({ type: () => PlayEntryAttendeeEntity })
+  attendee: PlayEntryAttendeeEntity;
+
+  @ApiProperty({ type: () => PlayEntryPlayerEntity, isArray: true })
+  players: PlayEntryPlayerEntity[];
 }
 
 // The result of a player search. tooBroad is true when the search matched too

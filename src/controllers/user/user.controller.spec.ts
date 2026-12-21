@@ -252,8 +252,24 @@ describe('UserController', () => {
           conventionId: 2,
           convention: { id: 2, name: 'Geekway 2026' },
         },
+        players: [],
         ...overrides,
       }) as any;
+
+    // The same checkout once its play was entered, with Ada at the table.
+    const entered = (overrides: Record<string, unknown> = {}) =>
+      entry({
+        submitted: true,
+        players: [
+          {
+            attendeeId: 7,
+            rating: 4,
+            wantToWin: true,
+            attendee: { id: 7, badgeName: 'Ada', badgeNumber: '7' },
+          },
+        ],
+        ...overrides,
+      });
 
     beforeEach(() => {
       mockCtx.prisma.user.findUnique.mockResolvedValue(user);
@@ -289,6 +305,25 @@ describe('UserController', () => {
           'conventionId',
           'id',
         ]);
+      });
+
+      it("selects only the players' entry and badge fields, in entry order", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entered());
+
+        await controller.getPlayEntry('9', 1);
+
+        const args = mockCtx.prisma.checkOut.findFirst.mock.calls[0][0] as any;
+        expect(args.include.players).toEqual({
+          orderBy: { id: 'asc' },
+          select: {
+            attendeeId: true,
+            rating: true,
+            wantToWin: true,
+            attendee: {
+              select: { id: true, badgeName: true, badgeNumber: true },
+            },
+          },
+        });
       });
 
       it('returns a checkout that cannot take a play, for the page to explain', async () => {
@@ -342,7 +377,8 @@ describe('UserController', () => {
         ],
         ['no copy linked', { copy: null }],
         ['not checked in', { checkIn: null }],
-        ['already submitted', { submitted: true }],
+        // Made outside Play & Win, so created submitted with no players.
+        ['submitted with no play', { submitted: true }],
       ])(
         'refuses to search when the checkout cannot take a play (%s)',
         async (_label, overrides) => {
@@ -354,6 +390,16 @@ describe('UserController', () => {
           expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
         },
       );
+
+      it('searches for a play already entered, to edit it', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entered());
+        mockCtx.prisma.attendee.findMany.mockResolvedValue([]);
+
+        await expect(controller.searchPlayers('9', 1, 'gra')).resolves.toEqual({
+          attendees: [],
+          tooBroad: false,
+        });
+      });
 
       it("throws NotFound for someone else's checkout", async () => {
         mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
@@ -418,7 +464,8 @@ describe('UserController', () => {
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
         ['not checked in', { checkIn: null }],
-        ['already submitted', { submitted: true }],
+        ['already submitted', entered()],
+        ['submitted with no play', { submitted: true }],
       ])(
         'refuses when the checkout cannot take a play (%s)',
         async (_label, overrides) => {
@@ -463,6 +510,72 @@ describe('UserController', () => {
         expect(mockCtx.prisma.attendee.count).toHaveBeenCalledWith({
           where: { id: { in: [7, 8] }, conventionId: 2 },
         });
+      });
+    });
+
+    describe('editPlay', () => {
+      // Spied on the prototype: several modules each provide an instance.
+      afterEach(() => jest.restoreAllMocks());
+
+      const body: SubmitPlayDto = {
+        players: [
+          { attendeeId: 7, rating: 5, wantToWin: false },
+          { attendeeId: 8, wantToWin: true } as any,
+        ],
+      };
+
+      it("edits as the user, scoped to the checkout's convention", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entered());
+        const edited = { id: 1, submitted: true } as any;
+        const edit = jest
+          .spyOn(CheckOutService.prototype, 'editPrizeEntry')
+          .mockResolvedValue(edited);
+
+        await expect(controller.editPlay('9', 1, body)).resolves.toBe(edited);
+        expect(edit).toHaveBeenCalledWith(
+          1,
+          [
+            { checkOutId: 1, attendeeId: 7, rating: 5, wantToWin: false },
+            { checkOutId: 1, attendeeId: 8, rating: null, wantToWin: true },
+          ],
+          ctx,
+          { conventionId: 2, attendeeUserId: 9 },
+        );
+      });
+
+      it.each([
+        [
+          'not a Play & Win game',
+          {
+            copy: { ...entry().copy, collection: { allowWinning: false } },
+          },
+        ],
+        ['not checked in', { checkIn: null }],
+        ['not submitted yet', { submitted: false, players: [] }],
+        ['submitted with no play', { players: [] }],
+      ])(
+        'refuses when there is no play to edit (%s)',
+        async (_label, overrides) => {
+          mockCtx.prisma.checkOut.findFirst.mockResolvedValue(
+            entered(overrides),
+          );
+          const edit = jest.spyOn(CheckOutService.prototype, 'editPrizeEntry');
+
+          await expect(
+            controller.editPlay('9', 1, body),
+          ).rejects.toBeInstanceOf(ConflictException);
+          expect(edit).not.toHaveBeenCalled();
+        },
+      );
+
+      it("throws NotFound for someone else's checkout", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
+        const edit = jest.spyOn(CheckOutService.prototype, 'editPrizeEntry');
+
+        await expect(controller.editPlay('9', 1, body)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        expect(edit).not.toHaveBeenCalled();
       });
     });
 

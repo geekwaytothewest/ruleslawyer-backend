@@ -6,6 +6,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Put,
   Query,
   UseGuards,
   UsePipes,
@@ -37,8 +38,11 @@ import { PrismaService } from '../../services/prisma/prisma.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { CheckOutService } from '../../services/check-out/check-out.service';
 
-// A play can be entered for a checkout only once its copy is checked in, only
-// once, and only for a copy in a Play & Win collection.
+// Players can be entered for a checkout's play, first or as an edit, only
+// for a copy in a Play & Win collection and only once it is checked in. A
+// checkout outside Play & Win when it was made is created submitted with no
+// players: it has no play to enter or edit, even if its collection has joined
+// Play & Win since.
 function assertPlayEnterable(checkOut: PlayEntryCheckOutEntity) {
   if (!checkOut.copy?.collection.allowWinning) {
     throw new ConflictException('not a play and win game');
@@ -46,9 +50,19 @@ function assertPlayEnterable(checkOut: PlayEntryCheckOutEntity) {
   if (!checkOut.checkIn) {
     throw new ConflictException('not checked in');
   }
-  if (checkOut.submitted) {
-    throw new ConflictException('already submitted');
+  if (checkOut.submitted && !checkOut.players.length) {
+    throw new ConflictException('not a play and win game');
   }
+}
+
+// The players of a play, as submitPrizeEntry and editPrizeEntry take them.
+function playersOf(checkOutId: number, body: SubmitPlayDto) {
+  return body.players.map((p) => ({
+    checkOutId: checkOutId,
+    attendeeId: p.attendeeId,
+    rating: p.rating ?? null,
+    wantToWin: p.wantToWin,
+  }));
 }
 
 @ApiTags('users')
@@ -198,7 +212,7 @@ export class UserController {
   @ApiOkResponse({
     type: PlayerSearchResultEntity,
     description:
-      "Attendees of the checkout's convention to add as players: an exact badge number, or names whose words start with the search's words (3+ characters). tooBroad, with no attendees, when too many match.",
+      "Attendees of the checkout's convention to add as players, entering or editing its play: an exact badge number, or names whose words start with the search's words (3+ characters). tooBroad, with no attendees, when too many match.",
   })
   @ApiNotFoundResponse({
     description:
@@ -206,7 +220,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+      'The checkout cannot take players: not a Play & Win game, or not checked in.',
   })
   @Get(':id/play/:checkOutId/attendees')
   async searchPlayers(
@@ -216,8 +230,8 @@ export class UserController {
   ): Promise<PlayerSearchResultEntity> {
     const user = await this.findUser(id);
     const checkOut = await this.findPlayEntry(user.id, checkOutId);
-    // Searching is only for entering a play, so a checkout that can't take one
-    // doesn't open its convention's attendee list.
+    // Searching is only for entering or editing a play, so a checkout that
+    // can't take players doesn't open its convention's attendee list.
     assertPlayEnterable(checkOut);
 
     return this.attendeeService.searchPlayers(
@@ -250,18 +264,57 @@ export class UserController {
     const user = await this.findUser(id);
     const checkOut = await this.findPlayEntry(user.id, checkOutId);
     assertPlayEnterable(checkOut);
+    if (checkOut.submitted) {
+      throw new ConflictException('already submitted');
+    }
 
     // submitPrizeEntry enforces the rest: ownership (again), the player limit,
     // ratings, no duplicate players, every player at this convention, and a
     // single submission even under concurrent requests.
     return this.checkOutService.submitPrizeEntry(
       checkOut.id,
-      body.players.map((p) => ({
-        checkOutId: checkOut.id,
-        attendeeId: p.attendeeId,
-        rating: p.rating ?? null,
-        wantToWin: p.wantToWin,
-      })),
+      playersOf(checkOut.id, body),
+      this.ctx,
+      {
+        conventionId: checkOut.attendee.conventionId,
+        attendeeUserId: user.id,
+      },
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOkResponse({
+    type: CheckOutEntity,
+    description:
+      'The checkout, still submitted, with its players replaced by these.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'No user with that id or email, or no checkout with that id on one of their badges.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The checkout has no play to edit: not a Play & Win game, not checked in, or not submitted yet.',
+  })
+  @Put(':id/play/:checkOutId')
+  async editPlay(
+    @Param('id') id: string,
+    @Param('checkOutId', ParseIntPipe) checkOutId: number,
+    @Body() body: SubmitPlayDto,
+  ) {
+    const user = await this.findUser(id);
+    const checkOut = await this.findPlayEntry(user.id, checkOutId);
+    assertPlayEnterable(checkOut);
+    if (!checkOut.submitted) {
+      throw new ConflictException('no play to edit');
+    }
+
+    // editPrizeEntry enforces the same rules as submitting, and swaps the
+    // players atomically even under concurrent edits.
+    return this.checkOutService.editPrizeEntry(
+      checkOut.id,
+      playersOf(checkOut.id, body),
       this.ctx,
       {
         conventionId: checkOut.attendee.conventionId,

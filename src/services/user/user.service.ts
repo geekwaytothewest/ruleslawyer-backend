@@ -150,11 +150,12 @@ export class UserService {
     }
   }
 
-  // One of the user's own checkouts, for entering a play: its copy, game and
-  // collection (allowWinning), and the user's badge on it with its convention.
+  // One of the user's own checkouts, for entering or editing a play: its copy,
+  // game and collection (allowWinning), the user's badge on it with its
+  // convention, and the players already entered (none until it's submitted).
   // Null when there is no such checkout or it was made on someone else's badge,
   // so another user's checkout is indistinguishable from a missing one. Only
-  // the badge fields the form shows are selected.
+  // the badge fields the form shows are selected, for players as for the user.
   async getPlayEntry(userId: number, checkOutId: number, ctx: Context) {
     try {
       return await ctx.prisma.checkOut.findFirst({
@@ -168,6 +169,17 @@ export class UserService {
               badgeNumber: true,
               conventionId: true,
               convention: { select: { id: true, name: true } },
+            },
+          },
+          players: {
+            orderBy: { id: 'asc' },
+            select: {
+              attendeeId: true,
+              rating: true,
+              wantToWin: true,
+              attendee: {
+                select: { id: true, badgeName: true, badgeNumber: true },
+              },
             },
           },
         },
