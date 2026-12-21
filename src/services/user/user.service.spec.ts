@@ -38,6 +38,44 @@ describe('UserService', () => {
     });
   });
 
+  describe('searchUsers', () => {
+    it.each([[''], ['  '], ['ja'], [' ja '], [undefined as any]])(
+      'returns nothing without querying for %p',
+      async (search) => {
+        await expect(service.searchUsers(search, ctx)).resolves.toEqual([]);
+        expect(mockCtx.prisma.user.findMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('matches every word against email or name, selecting only id, email and name', async () => {
+      const users = [{ id: 1, email: 'jane@example.com', name: 'Jane Doe' }];
+      mockCtx.prisma.user.findMany.mockResolvedValueOnce(users as any);
+
+      await expect(service.searchUsers('  doe  jane ', ctx)).resolves.toBe(
+        users,
+      );
+
+      const either = (w: string) => ({
+        OR: [
+          { email: { contains: w, mode: 'insensitive' } },
+          { name: { contains: w, mode: 'insensitive' } },
+        ],
+      });
+      expect(mockCtx.prisma.user.findMany).toHaveBeenCalledWith({
+        where: { AND: [either('doe'), either('jane')] },
+        select: { id: true, email: true, name: true },
+        orderBy: [{ name: 'asc' }, { email: 'asc' }],
+        take: 20,
+      });
+    });
+
+    it('rejects when the query fails', async () => {
+      mockCtx.prisma.user.findMany.mockRejectedValueOnce(new Error('boom'));
+
+      await expect(service.searchUsers('jane', ctx)).rejects.toThrow('boom');
+    });
+  });
+
   describe('createUser', () => {
     it('should create a user', async () => {
       mockCtx.prisma.user.create.mockResolvedValue({

@@ -1342,7 +1342,12 @@ describe('ConventionService', () => {
         expect.objectContaining({
           where: { conventionId: 5 },
           orderBy: [{ badgeLastName: 'asc' }, { badgeFirstName: 'asc' }],
-          include: { pronouns: true, badgeType: true },
+          // The linked user is narrowed to what identifies the account.
+          include: {
+            pronouns: true,
+            badgeType: true,
+            user: { select: { id: true, email: true, name: true } },
+          },
           take: 50,
           skip: 0,
         }),

@@ -7,13 +7,17 @@ import {
 } from '../../services/prisma/context';
 import {
   BadGatewayException,
+  ConflictException,
   ExecutionContext,
+  NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { UpdateConventionDto } from './dto/update-convention.dto';
 import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
+import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
 import { createMock } from '@golevelup/ts-jest';
 import fastify = require('fastify');
 import { ConventionModule } from '../../modules/convention/convention.module';
@@ -685,6 +689,201 @@ describe('ConventionController', () => {
       ],
     ])('rejects %s', async (_label, body) => {
       await expect(validate(body)).rejects.toThrow();
+    });
+  });
+
+  describe('searchUsers', () => {
+    it('returns the matching users', async () => {
+      const users = [{ id: 7, email: 'ada@example.com', name: 'Ada' }];
+      mockCtx.prisma.user.findMany.mockResolvedValueOnce(users as any);
+
+      await expect(controller.searchUsers('ada')).resolves.toBe(users);
+    });
+
+    it('does not query for a short search', async () => {
+      await expect(controller.searchUsers('ad')).resolves.toEqual([]);
+      expect(mockCtx.prisma.user.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('linkAttendeeUser', () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    const validate = (body: any) =>
+      pipe.transform(body, { type: 'body', metatype: LinkAttendeeUserDto });
+
+    const attendee = { id: 5, conventionId: 3, userId: null } as any;
+    const user = { id: 7, email: 'ada@example.com', name: 'Ada' } as any;
+    const prismaError = (code: string) =>
+      new Prisma.PrismaClientKnownRequestError('race', {
+        code,
+        clientVersion: 'test',
+      });
+
+    beforeEach(() => {
+      // Run interactive transactions against the same mock client.
+      mockCtx.prisma.$transaction.mockImplementation((cb: any) =>
+        cb(mockCtx.prisma),
+      );
+    });
+
+    it.each([[{ userId: 7 }], [{ userId: null }]])(
+      'accepts %p',
+      async (body) => {
+        await expect(validate(body)).resolves.toEqual(body);
+      },
+    );
+
+    it.each([
+      ['a missing userId', {}],
+      ['a string userId', { userId: 'ada@example.com' }],
+      ['a fractional userId', { userId: 1.5 }],
+      ['a non-positive userId', { userId: 0 }],
+      ['a nested connect', { userId: { connect: { id: 7 } } }],
+      ['an unknown field', { userId: 7, badgeName: 'x' }],
+    ])('rejects %s', async (_label, body) => {
+      await expect(validate(body)).rejects.toThrow();
+    });
+
+    it('404s an attendee of another convention', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce({
+        ...attendee,
+        conventionId: 4,
+      });
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it('404s a missing attendee', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('unlinks without touching permissions', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce({
+        ...attendee,
+        userId: 7,
+      });
+      mockCtx.prisma.attendee.update.mockResolvedValueOnce(attendee);
+
+      await controller.linkAttendeeUser('3', 5, { userId: null });
+
+      expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { user: { disconnect: true } },
+      });
+      expect(
+        mockCtx.prisma.userConventionPermissions.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('404s a missing user', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(attendee);
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it('409s a user who holds another badge at the convention', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(attendee);
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(user);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValueOnce({
+        id: 9,
+        badgeNumber: '101',
+      } as any);
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toThrow(
+        new ConflictException(
+          'ada@example.com is already linked to badge #101 at this convention.',
+        ),
+      );
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it('links the user and grants attendee access in one transaction', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(attendee);
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(user);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValueOnce(null);
+      mockCtx.prisma.attendee.update.mockResolvedValueOnce({
+        ...attendee,
+        userId: 7,
+      });
+
+      const result = await controller.linkAttendeeUser('3', 5, { userId: 7 });
+
+      expect(result).toMatchObject({ id: 5, userId: 7 });
+      expect(mockCtx.prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { user: { connect: { id: 7 } } },
+      });
+      expect(
+        mockCtx.prisma.userConventionPermissions.upsert,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId_conventionId: { userId: 7, conventionId: 3 } },
+          update: { attendee: true },
+        }),
+      );
+    });
+
+    it('re-links the badge the user already holds', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce({
+        ...attendee,
+        userId: 7,
+      });
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(user);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValueOnce({
+        ...attendee,
+        userId: 7,
+      });
+      mockCtx.prisma.attendee.update.mockResolvedValueOnce(attendee);
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).resolves.toBeDefined();
+    });
+
+    it('maps a concurrent link (P2002) to Conflict', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(attendee);
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(user);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValueOnce(null);
+      mockCtx.prisma.attendee.update.mockRejectedValueOnce(
+        prismaError('P2002'),
+      );
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(
+        mockCtx.prisma.userConventionPermissions.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rethrows other Prisma errors', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValueOnce(attendee);
+      mockCtx.prisma.user.findUnique.mockResolvedValueOnce(user);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValueOnce(null);
+      const fkError = prismaError('P2003');
+      mockCtx.prisma.attendee.update.mockRejectedValueOnce(fkError);
+
+      await expect(
+        controller.linkAttendeeUser('3', 5, { userId: 7 }),
+      ).rejects.toBe(fkError);
     });
   });
 });

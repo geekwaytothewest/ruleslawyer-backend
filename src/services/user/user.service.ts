@@ -2,9 +2,53 @@ import { Injectable } from '@nestjs/common';
 import { User, Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
 
+// User search limits (see searchUsers). The search spans every account on the
+// platform, so it needs a few characters and returns only a short list.
+export const USER_SEARCH_MIN_LENGTH = 3;
+export const USER_SEARCH_MAX_RESULTS = 20;
+
 @Injectable()
 export class UserService {
   constructor() {}
+
+  /**
+   * Accounts whose email or name contains every word of the search (case
+   * ignored), for staff linking an account to an attendee. Only id, email and
+   * name are selected. Empty when the search is shorter than
+   * USER_SEARCH_MIN_LENGTH; at most USER_SEARCH_MAX_RESULTS, by name then email.
+   */
+  async searchUsers(
+    search: string,
+    ctx: Context,
+  ): Promise<{ id: number; email: string; name: string | null }[]> {
+    const query = (search ?? '').trim();
+
+    if (query.length < USER_SEARCH_MIN_LENGTH) {
+      return [];
+    }
+
+    // Each word may match either field, so "jane gmail" finds Jane's gmail
+    // account and "doe jane" finds "Jane Doe".
+    const words = query.split(/\s+/);
+
+    try {
+      return await ctx.prisma.user.findMany({
+        where: {
+          AND: words.map((w) => ({
+            OR: [
+              { email: { contains: w, mode: 'insensitive' as const } },
+              { name: { contains: w, mode: 'insensitive' as const } },
+            ],
+          })),
+        },
+        select: { id: true, email: true, name: true },
+        orderBy: [{ name: 'asc' }, { email: 'asc' }],
+        take: USER_SEARCH_MAX_RESULTS,
+      });
+    } catch (ex) {
+      return Promise.reject(ex);
+    }
+  }
 
   async user(
     userWhereUniqueInput: Prisma.UserWhereUniqueInput,
