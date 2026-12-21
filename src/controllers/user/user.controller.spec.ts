@@ -423,6 +423,58 @@ describe('UserController', () => {
       });
     });
 
+    describe('previousPlayers', () => {
+      it("lists the user's tablemates at the checkout's convention, without the checkout's badge", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+        mockCtx.prisma.attendee.findMany.mockResolvedValue([
+          {
+            id: 8,
+            badgeName: 'Grace Hopper',
+            badgeNumber: '42',
+            _count: { players: 2 },
+          },
+        ] as any);
+
+        await expect(controller.previousPlayers('9', 1)).resolves.toEqual([
+          { id: 8, badgeName: 'Grace Hopper', badgeNumber: '42' },
+        ]);
+        const args = mockCtx.prisma.attendee.findMany.mock.calls[0][0] as any;
+        expect(args.where.conventionId).toBe(2);
+        expect(args.where.id).toEqual({ not: entry().attendee.id });
+        expect(args.where.players.some.checkOut.OR).toContainEqual({
+          attendee: { userId: 9 },
+        });
+      });
+
+      it.each([
+        [
+          'not a Play & Win game',
+          { copy: { ...entry().copy, collection: { allowWinning: false } } },
+        ],
+        ['not checked in', { checkIn: null }],
+        ['already submitted', { submitted: true }],
+      ])(
+        'refuses when the checkout cannot take a play (%s)',
+        async (_label, overrides) => {
+          mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry(overrides));
+
+          await expect(
+            controller.previousPlayers('9', 1),
+          ).rejects.toBeInstanceOf(ConflictException);
+          expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
+        },
+      );
+
+      it("throws NotFound for someone else's checkout", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
+
+        await expect(controller.previousPlayers('9', 1)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
+      });
+    });
+
     describe('submitPlay', () => {
       // Spied on the prototype: several modules each provide an instance.
       afterEach(() => jest.restoreAllMocks());

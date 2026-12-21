@@ -11,6 +11,8 @@ import {
 // Player search limits (see searchPlayers).
 export const PLAYER_SEARCH_MIN_LENGTH = 3;
 export const PLAYER_SEARCH_MAX_RESULTS = 25;
+// How many past tablemates previousPlayers returns.
+export const PREVIOUS_PLAYERS_MAX_RESULTS = 12;
 
 @Injectable()
 export class AttendeeService {
@@ -214,6 +216,62 @@ export class AttendeeService {
     } catch (ex) {
       this.logger.error(
         `Failed to search players for conventionId=${conventionId}, ex=${loggableError(ex)}`,
+      );
+      return Promise.reject(ex);
+    }
+  }
+
+  // The user's past tablemates at a convention, to add as players with one
+  // tap: attendees recorded on any play there that the user was in or that one
+  // of the user's badges checked out. Most plays together first, then by name;
+  // at most PREVIOUS_PLAYERS_MAX_RESULTS. excludeAttendeeId (the checkout's own
+  // badge, already at the table) is left out. Same fields as searchPlayers:
+  // these people already appear by badge name in the user's play history.
+  async previousPlayers(
+    conventionId: number,
+    userId: number,
+    excludeAttendeeId: number,
+    ctx: Context,
+  ): Promise<{ id: number; badgeName: string; badgeNumber: string }[]> {
+    const playedTogether = {
+      checkOut: {
+        OR: [
+          { attendee: { userId: userId } },
+          { players: { some: { attendee: { userId: userId } } } },
+        ],
+      },
+    };
+
+    try {
+      const tablemates = await ctx.prisma.attendee.findMany({
+        where: {
+          conventionId: conventionId,
+          id: { not: excludeAttendeeId },
+          players: { some: playedTogether },
+        },
+        select: {
+          id: true,
+          badgeName: true,
+          badgeNumber: true,
+          _count: { select: { players: { where: playedTogether } } },
+        },
+      });
+
+      return tablemates
+        .sort(
+          (a, b) =>
+            b._count.players - a._count.players ||
+            a.badgeName.localeCompare(b.badgeName),
+        )
+        .slice(0, PREVIOUS_PLAYERS_MAX_RESULTS)
+        .map(({ id, badgeName, badgeNumber }) => ({
+          id,
+          badgeName,
+          badgeNumber,
+        }));
+    } catch (ex) {
+      this.logger.error(
+        `Failed to get previous players for conventionId=${conventionId}, userId=${userId}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }
