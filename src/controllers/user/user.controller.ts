@@ -26,6 +26,7 @@ import { AttendeeWithConventionEntity } from '../../common/entities/attendee-wit
 import { CheckOutsAndPlaysEntity } from '../../common/entities/check-outs-and-plays.entity';
 import {
   PlayEntryCheckOutEntity,
+  PlayerSearchAttendeeEntity,
   PlayerSearchResultEntity,
 } from '../../common/entities/play-entry.entity';
 import { CheckOutEntity } from '../../common/entities/check-out.entity';
@@ -223,6 +224,39 @@ export class UserController {
     return this.attendeeService.searchPlayers(
       checkOut.attendee.conventionId,
       search,
+      this.ctx,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: PlayerSearchAttendeeEntity,
+    isArray: true,
+    description:
+      "People the user has played with at the checkout's convention, to add as players: attendees on any play there that the user was in or checked out, most plays together first. The checkout's own badge is left out.",
+  })
+  @ApiNotFoundResponse({
+    description:
+      'No user with that id or email, or no checkout with that id on one of their badges.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+  })
+  @Get(':id/play/:checkOutId/previous-players')
+  async previousPlayers(
+    @Param('id') id: string,
+    @Param('checkOutId', ParseIntPipe) checkOutId: number,
+  ): Promise<PlayerSearchAttendeeEntity[]> {
+    const user = await this.findUser(id);
+    const checkOut = await this.findPlayEntry(user.id, checkOutId);
+    // Like searching, this is only for entering a play.
+    assertPlayEnterable(checkOut);
+
+    return this.attendeeService.previousPlayers(
+      checkOut.attendee.conventionId,
+      user.id,
+      checkOut.attendee.id,
       this.ctx,
     );
   }
