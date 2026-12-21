@@ -279,20 +279,25 @@ describe('CopyService', () => {
   });
 
   describe('copyWithCheckouts', () => {
-    it('should return a copy including its checkouts ordered by checkout date', async () => {
+    it('should return a copy including its checkouts ordered by checkout date, and its collection', async () => {
       mockCtx.prisma.copy.findUnique.mockResolvedValue({
         id: 1,
         checkOuts: [{ id: 1 }],
+        collection: { id: 2, allowWinning: true },
       } as any);
 
       const copy = await service.copyWithCheckouts({ id: 1 }, ctx);
 
       expect(copy?.checkOuts.length).toBe(1);
-      expect(mockCtx.prisma.copy.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          include: { checkOuts: { orderBy: { checkOut: 'desc' } } },
-        }),
-      );
+      expect(copy?.collection.allowWinning).toBe(true);
+      // The collection tells a checkout whether it counts toward Play & Win.
+      expect(mockCtx.prisma.copy.findUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        include: {
+          checkOuts: { orderBy: { checkOut: 'desc' } },
+          collection: true,
+        },
+      });
     });
   });
 

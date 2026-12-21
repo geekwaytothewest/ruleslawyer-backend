@@ -1,5 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { UserController } from './user.controller';
 import {
   Context,
@@ -7,6 +12,8 @@ import {
   createMockContext,
 } from '../../services/prisma/context';
 import { UserModule } from '../../modules/user/user.module';
+import { CheckOutService } from '../../services/check-out/check-out.service';
+import { SubmitPlayDto } from './dto/submit-play.dto';
 
 describe('UserController', () => {
   let controller: UserController;
@@ -209,6 +216,281 @@ describe('UserController', () => {
       );
       expect(mockCtx.prisma.checkOut.findMany).not.toHaveBeenCalled();
       expect(mockCtx.prisma.player.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('play entry', () => {
+    const user = {
+      id: 9,
+      email: 'ada@geekway.com',
+      name: 'Ada',
+      username: null,
+      superAdmin: false,
+      pronounsId: null,
+    };
+
+    // A checked-in, unsubmitted checkout of a Play & Win copy, made on the
+    // user's badge (attendee 7) at convention 2.
+    const entry = (overrides: Record<string, unknown> = {}) =>
+      ({
+        id: 1,
+        attendeeId: 7,
+        checkOut: new Date('2026-04-10T15:00:00Z'),
+        checkIn: new Date('2026-04-10T17:00:00Z'),
+        copyId: 3,
+        submitted: false,
+        copy: {
+          id: 3,
+          gameId: 4,
+          game: { id: 4, name: 'Azul', maxPlayers: 4 },
+          collection: { id: 5, name: 'Play & Win', allowWinning: true },
+        },
+        attendee: {
+          id: 7,
+          badgeName: 'Ada',
+          badgeNumber: '7',
+          conventionId: 2,
+          convention: { id: 2, name: 'Geekway 2026' },
+        },
+        ...overrides,
+      }) as any;
+
+    beforeEach(() => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(user);
+    });
+
+    describe('getPlayEntry', () => {
+      it("returns the user's checkout, only when it is on one of their badges", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+
+        await expect(
+          controller.getPlayEntry('ada@geekway.com', 1),
+        ).resolves.toEqual(entry());
+        expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { email: 'ada@geekway.com' } }),
+        );
+        expect(mockCtx.prisma.checkOut.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 1, attendee: { userId: 9 } },
+          }),
+        );
+      });
+
+      it('only selects the badge fields the form shows', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+
+        await controller.getPlayEntry('9', 1);
+
+        const args = mockCtx.prisma.checkOut.findFirst.mock.calls[0][0] as any;
+        expect(Object.keys(args.include.attendee.select).sort()).toEqual([
+          'badgeName',
+          'badgeNumber',
+          'convention',
+          'conventionId',
+          'id',
+        ]);
+      });
+
+      it('returns a checkout that cannot take a play, for the page to explain', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(
+          entry({ submitted: true }),
+        );
+
+        await expect(controller.getPlayEntry('9', 1)).resolves.toMatchObject({
+          submitted: true,
+        });
+      });
+
+      it("throws NotFound for a missing checkout or someone else's", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
+
+        await expect(controller.getPlayEntry('9', 1)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+      });
+
+      it('throws NotFound when the user does not exist', async () => {
+        mockCtx.prisma.user.findUnique.mockResolvedValue(null);
+
+        await expect(controller.getPlayEntry('404', 1)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        expect(mockCtx.prisma.checkOut.findFirst).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('searchPlayers', () => {
+      it("searches the checkout's convention", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+        mockCtx.prisma.attendee.findMany.mockResolvedValue([
+          { id: 8, badgeName: 'Grace Hopper', badgeNumber: '42' },
+        ] as any);
+
+        await expect(controller.searchPlayers('9', 1, 'gra')).resolves.toEqual({
+          attendees: [{ id: 8, badgeName: 'Grace Hopper', badgeNumber: '42' }],
+          tooBroad: false,
+        });
+        for (const [args] of mockCtx.prisma.attendee.findMany.mock.calls) {
+          expect((args as any).where.conventionId).toBe(2);
+        }
+      });
+
+      it.each([
+        [
+          'not a Play & Win game',
+          { copy: { ...entry().copy, collection: { allowWinning: false } } },
+        ],
+        ['no copy linked', { copy: null }],
+        ['not checked in', { checkIn: null }],
+        ['already submitted', { submitted: true }],
+      ])(
+        'refuses to search when the checkout cannot take a play (%s)',
+        async (_label, overrides) => {
+          mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry(overrides));
+
+          await expect(
+            controller.searchPlayers('9', 1, 'gra'),
+          ).rejects.toBeInstanceOf(ConflictException);
+          expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
+        },
+      );
+
+      it("throws NotFound for someone else's checkout", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
+
+        await expect(
+          controller.searchPlayers('9', 1, 'gra'),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('submitPlay', () => {
+      // Spied on the prototype: several modules each provide an instance.
+      afterEach(() => jest.restoreAllMocks());
+
+      const body: SubmitPlayDto = {
+        players: [
+          { attendeeId: 7, rating: 4, wantToWin: true },
+          { attendeeId: 8, rating: null, wantToWin: false },
+        ],
+      };
+
+      it("submits as the user, scoped to the checkout's convention", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+        const submitted = { id: 1, submitted: true } as any;
+        const submit = jest
+          .spyOn(CheckOutService.prototype, 'submitPrizeEntry')
+          .mockResolvedValue(submitted);
+
+        await expect(controller.submitPlay('9', 1, body)).resolves.toBe(
+          submitted,
+        );
+        expect(submit).toHaveBeenCalledWith(
+          1,
+          [
+            { checkOutId: 1, attendeeId: 7, rating: 4, wantToWin: true },
+            { checkOutId: 1, attendeeId: 8, rating: null, wantToWin: false },
+          ],
+          ctx,
+          { conventionId: 2, attendeeUserId: 9 },
+        );
+      });
+
+      it('stores an omitted rating as null', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+        const submit = jest
+          .spyOn(CheckOutService.prototype, 'submitPrizeEntry')
+          .mockResolvedValue({} as any);
+
+        await controller.submitPlay('9', 1, {
+          players: [{ attendeeId: 7, wantToWin: true } as any],
+        });
+
+        expect(submit.mock.calls[0][1]).toEqual([
+          { checkOutId: 1, attendeeId: 7, rating: null, wantToWin: true },
+        ]);
+      });
+
+      it.each([
+        [
+          'not a Play & Win game',
+          { copy: { ...entry().copy, collection: { allowWinning: false } } },
+        ],
+        ['not checked in', { checkIn: null }],
+        ['already submitted', { submitted: true }],
+      ])(
+        'refuses when the checkout cannot take a play (%s)',
+        async (_label, overrides) => {
+          mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry(overrides));
+          const submit = jest.spyOn(
+            CheckOutService.prototype,
+            'submitPrizeEntry',
+          );
+
+          await expect(
+            controller.submitPlay('9', 1, body),
+          ).rejects.toBeInstanceOf(ConflictException);
+          expect(submit).not.toHaveBeenCalled();
+        },
+      );
+
+      it("throws NotFound for someone else's checkout", async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
+        const submit = jest.spyOn(
+          CheckOutService.prototype,
+          'submitPrizeEntry',
+        );
+
+        await expect(
+          controller.submitPlay('9', 1, body),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(submit).not.toHaveBeenCalled();
+      });
+
+      it('passes through the submission rules, e.g. players from another convention', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entry());
+        // submitPrizeEntry's own lookup of the checkout.
+        mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
+          ...entry(),
+          attendee: { id: 7, conventionId: 2, userId: 9 },
+        });
+        mockCtx.prisma.attendee.count.mockResolvedValue(1);
+
+        await expect(
+          controller.submitPlay('9', 1, body),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockCtx.prisma.attendee.count).toHaveBeenCalledWith({
+          where: { id: { in: [7, 8] }, conventionId: 2 },
+        });
+      });
+    });
+
+    describe('SubmitPlayDto validation', () => {
+      // Same options the submitPlay route applies.
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      const validate = (value: unknown) =>
+        pipe.transform(value, { type: 'body', metatype: SubmitPlayDto });
+
+      it('accepts players with an optional 1-5 rating', async () => {
+        await expect(
+          validate({
+            players: [
+              { attendeeId: 7, rating: 5, wantToWin: true },
+              { attendeeId: 8, rating: null, wantToWin: false },
+            ],
+          }),
+        ).resolves.toBeInstanceOf(SubmitPlayDto);
+      });
+
+      it.each([
+        ['a rating above 5', { attendeeId: 7, rating: 6, wantToWin: true }],
+        ['a rating below 1', { attendeeId: 7, rating: 0, wantToWin: true }],
+        ['a missing attendee id', { rating: 3, wantToWin: true }],
+        ['a missing wantToWin', { attendeeId: 7, rating: 3 }],
+      ])('rejects %s', async (_label, player) => {
+        await expect(validate({ players: [player] })).rejects.toThrow();
+      });
     });
   });
 });

@@ -6,7 +6,7 @@ import { CollectionWithRelationsEntity } from './collection-with-relations.entit
 
 // A Copy with its commonly-included relations. Different routes populate
 // different subsets (copy() includes game+collection; copyWithCheckouts()
-// includes checkOuts; searchCopies() includes all three, plus
+// includes checkOuts+collection; searchCopies() includes all three, plus
 // collection->organization/conventions), so the relations are optional and
 // use the deepest variant available. Checkouts never carry their attendee on
 // these routes.

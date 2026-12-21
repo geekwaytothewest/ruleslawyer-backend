@@ -264,6 +264,7 @@ export class CheckOutService {
           copyId: copy.id,
           checkOut: new Date(),
           attendeeId: attendee.id,
+          submitted: !copy.collection.allowWinning,
         },
       });
     } catch (ex) {
