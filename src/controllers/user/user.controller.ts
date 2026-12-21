@@ -12,9 +12,9 @@ import {
   ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { UserService } from '../../services/user/user.service';
-import { Attendee, User as UserModel } from '@prisma/client';
+import { User as UserModel } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
-import { AttendeeEntity } from '../../common/entities/attendee.entity';
+import { AttendeeWithConventionEntity } from '../../common/entities/attendee-with-convention.entity';
 import { CheckOutsAndPlaysEntity } from '../../common/entities/check-outs-and-plays.entity';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { UserGuard } from '../../guards/user/user.guard';
@@ -76,14 +76,16 @@ export class UserController {
 
   @UseGuards(JwtAuthGuard, UserGuard)
   @ApiOkResponse({
-    type: AttendeeEntity,
+    type: AttendeeWithConventionEntity,
     isArray: true,
     description:
-      "The user's badges (attendee records) across all conventions; empty if none are linked.",
+      "The user's badges (attendee records) across all conventions, most recent convention first, each with its convention's id and name and its pronouns; empty if none are linked.",
   })
   @ApiNotFoundResponse({ description: 'No user with that id or email.' })
   @Get(':id/badges')
-  async getBadgesById(@Param('id') id: string): Promise<Attendee[]> {
+  async getBadgesById(
+    @Param('id') id: string,
+  ): Promise<AttendeeWithConventionEntity[]> {
     let user: UserModel | null;
 
     if (!isNaN(Number(id))) {

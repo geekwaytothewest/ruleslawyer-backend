@@ -102,9 +102,9 @@ describe('UserController', () => {
       expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 9 } }),
       );
-      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith({
-        where: { userId: 9 },
-      });
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 9 } }),
+      );
     });
 
     it('looks the user up by email when the id is not numeric', async () => {

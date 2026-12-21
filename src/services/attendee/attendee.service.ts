@@ -402,8 +402,17 @@ export class AttendeeService {
     });
   }
 
+  // A user's badges with the convention each is for (name only: the convention's
+  // logo blobs stay out) and their pronouns, most recent convention first.
   async getByUserId(userId: number, ctx: Context) {
-    return await ctx.prisma.attendee.findMany({ where: { userId: userId } });
+    return await ctx.prisma.attendee.findMany({
+      where: { userId: userId },
+      include: {
+        convention: { select: { id: true, name: true } },
+        pronouns: true,
+      },
+      orderBy: { convention: { startDate: 'desc' } },
+    });
   }
 
   async getByUserIdAndConvention(userId: number, conId: number, ctx: Context) {
