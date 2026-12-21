@@ -342,109 +342,7 @@ export class CheckOutService {
     try {
       checkOutId = Number(checkOutId);
       this.logger.log(`Submitting prize entry for checkoutId=${checkOutId}`);
-      this.logger.log(`Getting checkout with checkoutId=${checkOutId}`);
-      const checkOut = await ctx.prisma.checkOut.findUnique({
-        where: {
-          id: checkOutId,
-        },
-        include: {
-          attendee: true,
-          copy: {
-            include: {
-              game: true,
-            },
-          },
-        },
-      });
-
-      // The checkout must belong to the convention the caller was authorized
-      // for; otherwise any checkout id in any convention/org could be targeted.
-      if (
-        !checkOut ||
-        checkOut.attendee?.conventionId !== Number(scope.conventionId)
-      ) {
-        this.logger.error(
-          `Checkout ${checkOutId} not found in conventionId=${scope.conventionId}`,
-        );
-        return Promise.reject(new NotFoundException('checkout not found'));
-      }
-
-      // Attendee-only callers may only submit plays for their own checkouts.
-      if (
-        scope.attendeeUserId !== undefined &&
-        checkOut.attendee.userId !== scope.attendeeUserId
-      ) {
-        this.logger.error(
-          `User ${scope.attendeeUserId} attempted to submit checkoutId=${checkOutId} belonging to attendeeId=${checkOut.attendeeId}`,
-        );
-        return Promise.reject(new ForbiddenException('not your checkout'));
-      }
-
-      if (!checkOut.checkIn) {
-        this.logger.error(
-          `Play with checkoutId=${checkOutId} is not checked in`,
-        );
-        return Promise.reject(new ConflictException('not checked in'));
-      }
-
-      if (checkOut.submitted) {
-        this.logger.error(
-          `Play with checkoutId=${checkOutId} is already submitted`,
-        );
-        return Promise.reject(new ConflictException('already submitted'));
-      }
-
-      if (!players.length) {
-        this.logger.error(
-          `Attempt to submit play with checkoutId=${checkOutId} with no players`,
-        );
-        return Promise.reject(new BadRequestException('no players'));
-      }
-
-      if (players.length > (checkOut.copy?.game.maxPlayers ?? 4) + 1) {
-        this.logger.error(
-          `Attempt to submit play with more players than maxPlayers + 1`,
-        );
-        return Promise.reject(new BadRequestException('too many players'));
-      }
-
-      for (const p of players) {
-        p.checkOutId = checkOutId;
-
-        if (p.rating && p.rating > 5) {
-          this.logger.error(
-            `Attempt to submit play with checkoutId=${checkOutId} with invalid rating=${p.rating}`,
-          );
-          return Promise.reject(new BadRequestException('invalid rating'));
-        }
-      }
-
-      // Each Player row is a prize-draw ticket, so one attendee may appear at
-      // most once per play.
-      const attendeeIds = players.map((p) => Number(p.attendeeId));
-      if (new Set(attendeeIds).size !== attendeeIds.length) {
-        this.logger.error(
-          `Attempt to submit play with checkoutId=${checkOutId} with duplicate players`,
-        );
-        return Promise.reject(new BadRequestException('duplicate player'));
-      }
-
-      // Every player must be an attendee of this convention: the P&W picker
-      // keys players by badge number, which is only unique per convention.
-      const validPlayers = await ctx.prisma.attendee.count({
-        where: {
-          id: { in: attendeeIds },
-          conventionId: Number(scope.conventionId),
-        },
-      });
-      if (validPlayers !== attendeeIds.length) {
-        this.logger.error(
-          `Attempt to submit play with checkoutId=${checkOutId} with players outside conventionId=${scope.conventionId}`,
-        );
-        return Promise.reject(
-          new BadRequestException('player not in convention'),
-        );
-      }
+      await this.validatePrizeEntry(checkOutId, players, ctx, scope, 'submit');
 
       // Claim the checkout and create the players atomically. The conditional
       // updateMany is a compare-and-set on `submitted`, so two concurrent
@@ -464,21 +362,7 @@ export class CheckOutService {
           return Promise.reject(new ConflictException('already submitted'));
         }
 
-        try {
-          this.logger.log(
-            `Creating players for checkoutId=${checkOutId} with ${players?.length} players`,
-          );
-          await tx.player.createMany({
-            data: [...players],
-          });
-        } catch {
-          this.logger.error(
-            `Failed to create players for checkoutId=${checkOutId} with ${players?.length} players`,
-          );
-          return Promise.reject(
-            new InternalServerErrorException('failed creating players'),
-          );
-        }
+        await this.createPlayers(checkOutId, players, tx);
 
         return await tx.checkOut.findUnique({ where: { id: checkOutId } });
       });
@@ -487,6 +371,214 @@ export class CheckOutService {
         `Failed to submit prize entry for checkoutId=${checkOutId}, ex=${ex}`,
       );
       return Promise.reject(ex);
+    }
+  }
+
+  /**
+   * Replace the players of a play that was already submitted, under the same
+   * rules as submitPrizeEntry. The checkout stays submitted; its old players
+   * (and so their prize-draw tickets and ratings) are replaced as a whole.
+   */
+  async editPrizeEntry(
+    checkOutId: number,
+    players: Prisma.PlayerCreateManyInput[],
+    ctx: Context,
+    scope: PrizeEntryScope,
+  ) {
+    try {
+      checkOutId = Number(checkOutId);
+      this.logger.log(`Editing prize entry for checkoutId=${checkOutId}`);
+      await this.validatePrizeEntry(checkOutId, players, ctx, scope, 'edit');
+
+      // Swap the players atomically. The no-op update locks the checkout's row
+      // first, so concurrent edits run one after another: otherwise their
+      // deletes and creates could interleave, leaving both sets of players or
+      // colliding on (checkOutId, attendeeId). It also confirms the play is
+      // still submitted. If creating players fails, the old ones come back.
+      return await ctx.prisma.$transaction(async (tx) => {
+        this.logger.log(`Locking checkout with checkoutId=${checkOutId}`);
+        const locked = await tx.checkOut.updateMany({
+          where: { id: checkOutId, submitted: true },
+          data: { submitted: true },
+        });
+        if (locked.count !== 1) {
+          this.logger.error(
+            `Play with checkoutId=${checkOutId} is no longer submitted`,
+          );
+          return Promise.reject(new ConflictException('no play to edit'));
+        }
+
+        this.logger.log(`Removing players for checkoutId=${checkOutId}`);
+        await tx.player.deleteMany({ where: { checkOutId: checkOutId } });
+        await this.createPlayers(checkOutId, players, tx);
+
+        return await tx.checkOut.findUnique({ where: { id: checkOutId } });
+      });
+    } catch (ex) {
+      this.logger.error(
+        `Failed to edit prize entry for checkoutId=${checkOutId}, ex=${ex}`,
+      );
+      return Promise.reject(ex);
+    }
+  }
+
+  // Check a prize entry before it is saved. The checkout must belong to the
+  // scope's convention (and, for attendee-only callers, to them), Play & Win
+  // must still be open there, and the checkout must be checked in; to submit,
+  // it must not be submitted yet, and to edit, it must already have a play. The players must be 1 to maxPlayers + 1 distinct
+  // attendees of the convention, rated at most 5. Sets each player's
+  // checkOutId. Rejects with the reason otherwise.
+  private async validatePrizeEntry(
+    checkOutId: number,
+    players: Prisma.PlayerCreateManyInput[],
+    ctx: Context,
+    scope: PrizeEntryScope,
+    action: 'submit' | 'edit',
+  ) {
+    this.logger.log(`Getting checkout with checkoutId=${checkOutId}`);
+    const checkOut = await ctx.prisma.checkOut.findUnique({
+      where: {
+        id: checkOutId,
+      },
+      include: {
+        attendee: {
+          include: { convention: { select: { playAndWinOpen: true } } },
+        },
+        copy: {
+          include: {
+            game: true,
+          },
+        },
+        _count: { select: { players: true } },
+      },
+    });
+
+    // The checkout must belong to the convention the caller was authorized
+    // for; otherwise any checkout id in any convention/org could be targeted.
+    if (
+      !checkOut ||
+      checkOut.attendee?.conventionId !== Number(scope.conventionId)
+    ) {
+      this.logger.error(
+        `Checkout ${checkOutId} not found in conventionId=${scope.conventionId}`,
+      );
+      return Promise.reject(new NotFoundException('checkout not found'));
+    }
+
+    // Attendee-only callers may only submit plays for their own checkouts.
+    if (
+      scope.attendeeUserId !== undefined &&
+      checkOut.attendee.userId !== scope.attendeeUserId
+    ) {
+      this.logger.error(
+        `User ${scope.attendeeUserId} attempted to ${action} checkoutId=${checkOutId} belonging to attendeeId=${checkOut.attendeeId}`,
+      );
+      return Promise.reject(new ForbiddenException('not your checkout'));
+    }
+
+    // Closing Play & Win cuts off entries and edits for everyone, staff
+    // included; reopening it allows a late fix.
+    if (!checkOut.attendee.convention.playAndWinOpen) {
+      this.logger.error(
+        `Attempt to ${action} play with checkoutId=${checkOutId} while Play & Win is closed for conventionId=${scope.conventionId}`,
+      );
+      return Promise.reject(new ConflictException('play and win closed'));
+    }
+
+    if (!checkOut.checkIn) {
+      this.logger.error(`Play with checkoutId=${checkOutId} is not checked in`);
+      return Promise.reject(new ConflictException('not checked in'));
+    }
+
+    if (action === 'submit' && checkOut.submitted) {
+      this.logger.error(
+        `Play with checkoutId=${checkOutId} is already submitted`,
+      );
+      return Promise.reject(new ConflictException('already submitted'));
+    }
+
+    // A checkout outside Play & Win when it was made is created submitted with
+    // no players, so being submitted alone doesn't mean there is a play.
+    if (action === 'edit' && !(checkOut.submitted && checkOut._count.players)) {
+      this.logger.error(
+        `Play with checkoutId=${checkOutId} has no play to edit`,
+      );
+      return Promise.reject(new ConflictException('no play to edit'));
+    }
+
+    if (!players.length) {
+      this.logger.error(
+        `Attempt to ${action} play with checkoutId=${checkOutId} with no players`,
+      );
+      return Promise.reject(new BadRequestException('no players'));
+    }
+
+    if (players.length > (checkOut.copy?.game.maxPlayers ?? 4) + 1) {
+      this.logger.error(
+        `Attempt to ${action} play with more players than maxPlayers + 1`,
+      );
+      return Promise.reject(new BadRequestException('too many players'));
+    }
+
+    for (const p of players) {
+      p.checkOutId = checkOutId;
+
+      if (p.rating && p.rating > 5) {
+        this.logger.error(
+          `Attempt to ${action} play with checkoutId=${checkOutId} with invalid rating=${p.rating}`,
+        );
+        return Promise.reject(new BadRequestException('invalid rating'));
+      }
+    }
+
+    // Each Player row is a prize-draw ticket, so one attendee may appear at
+    // most once per play.
+    const attendeeIds = players.map((p) => Number(p.attendeeId));
+    if (new Set(attendeeIds).size !== attendeeIds.length) {
+      this.logger.error(
+        `Attempt to ${action} play with checkoutId=${checkOutId} with duplicate players`,
+      );
+      return Promise.reject(new BadRequestException('duplicate player'));
+    }
+
+    // Every player must be an attendee of this convention: the P&W picker
+    // keys players by badge number, which is only unique per convention.
+    const validPlayers = await ctx.prisma.attendee.count({
+      where: {
+        id: { in: attendeeIds },
+        conventionId: Number(scope.conventionId),
+      },
+    });
+    if (validPlayers !== attendeeIds.length) {
+      this.logger.error(
+        `Attempt to ${action} play with checkoutId=${checkOutId} with players outside conventionId=${scope.conventionId}`,
+      );
+      return Promise.reject(
+        new BadRequestException('player not in convention'),
+      );
+    }
+  }
+
+  // Create a play's players inside the caller's transaction.
+  private async createPlayers(
+    checkOutId: number,
+    players: Prisma.PlayerCreateManyInput[],
+    tx: Prisma.TransactionClient,
+  ) {
+    try {
+      this.logger.log(
+        `Creating players for checkoutId=${checkOutId} with ${players?.length} players`,
+      );
+      await tx.player.createMany({
+        data: [...players],
+      });
+    } catch {
+      this.logger.error(
+        `Failed to create players for checkoutId=${checkOutId} with ${players?.length} players`,
+      );
+      return Promise.reject(
+        new InternalServerErrorException('failed creating players'),
+      );
     }
   }
 
@@ -514,9 +606,11 @@ export class CheckOutService {
             {
               // Badge numbers are only unique per convention, and attendee-only
               // callers may only list their own badge's checkouts.
+              // Nothing can be entered once Play & Win is closed.
               attendee: {
                 badgeNumber: attendeeBadgeNumber,
                 conventionId: Number(scope.conventionId),
+                convention: { playAndWinOpen: true },
                 ...(scope.attendeeUserId !== undefined && {
                   userId: scope.attendeeUserId,
                 }),

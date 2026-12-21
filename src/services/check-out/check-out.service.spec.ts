@@ -586,7 +586,12 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: false,
-        attendee: { id: 1, conventionId: 1, userId: 7 },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
         copy: { game: { maxPlayers: 4 } },
         ...overrides,
       } as any);
@@ -607,7 +612,14 @@ describe('CheckOutService', () => {
     });
 
     it('should fail if the checkout belongs to another convention', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 2, userId: 7 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 2,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, staff),
@@ -615,7 +627,14 @@ describe('CheckOutService', () => {
     });
 
     it("should fail if an attendee submits someone else's checkout", async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: 8 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 8,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
@@ -623,7 +642,14 @@ describe('CheckOutService', () => {
     });
 
     it('should fail if an attendee submits an unclaimed badge checkout', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: null,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
@@ -637,6 +663,28 @@ describe('CheckOutService', () => {
         service.submitPrizeEntry(1, [player(1)], ctx, staff),
       ).rejects.toThrow('not checked in');
     });
+
+    it.each([
+      ['staff', { conventionId: 1 }],
+      ['an attendee', { conventionId: 1, attendeeUserId: 7 }],
+    ])(
+      'should fail for %s once Play & Win is closed',
+      async (_label, scope: PrizeEntryScope) => {
+        mockCheckOut({
+          attendee: {
+            id: 1,
+            conventionId: 1,
+            userId: 7,
+            convention: { playAndWinOpen: false },
+          },
+        });
+
+        await expect(
+          service.submitPrizeEntry(1, [player(1)], ctx, scope),
+        ).rejects.toThrow('play and win closed');
+        expect(mockCtx.prisma.checkOut.updateMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('should fail if already submitted', async () => {
       mockCheckOut({ submitted: true });
@@ -706,7 +754,14 @@ describe('CheckOutService', () => {
     });
 
     it('should submit a play for staff', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: null,
+          convention: { playAndWinOpen: true },
+        },
+      });
       mockCtx.prisma.attendee.count.mockResolvedValue(2);
 
       await expect(
@@ -725,6 +780,183 @@ describe('CheckOutService', () => {
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
       ).resolves.not.toBeUndefined();
+    });
+  });
+
+  describe('editPrizeEntry', () => {
+    const staff: PrizeEntryScope = { conventionId: 1 };
+    const attendee7: PrizeEntryScope = { conventionId: 1, attendeeUserId: 7 };
+
+    const player = (attendeeId: number): Prisma.PlayerCreateManyInput => ({
+      checkOutId: 1,
+      attendeeId,
+      wantToWin: true,
+      rating: 5,
+    });
+
+    // A submitted checkout with two players, made on attendee 1's badge at
+    // convention 1, which belongs to user 7.
+    const mockCheckOut = (overrides: Record<string, unknown> = {}) =>
+      mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
+        id: 1,
+        attendeeId: 1,
+        checkOut: new Date(),
+        checkIn: new Date(),
+        copyId: 1,
+        submitted: true,
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
+        copy: { game: { maxPlayers: 4 } },
+        _count: { players: 2 },
+        ...overrides,
+      } as any);
+
+    beforeEach(() => {
+      mockCtx.prisma.$transaction.mockImplementation(((fn: any) =>
+        fn(mockCtx.prisma)) as any);
+      mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 1 });
+      mockCtx.prisma.player.deleteMany.mockResolvedValue({ count: 2 });
+      mockCtx.prisma.player.createMany.mockResolvedValue({ count: 1 });
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+    });
+
+    it('replaces the players under a lock on the checkout', async () => {
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(2);
+
+      await expect(
+        service.editPrizeEntry(1, [player(3), player(4)], ctx, attendee7),
+      ).resolves.not.toBeUndefined();
+
+      const lock = mockCtx.prisma.checkOut.updateMany.mock.calls[0][0] as any;
+      expect(lock).toEqual({
+        where: { id: 1, submitted: true },
+        data: { submitted: true },
+      });
+      expect(mockCtx.prisma.player.deleteMany).toHaveBeenCalledWith({
+        where: { checkOutId: 1 },
+      });
+      expect(mockCtx.prisma.player.createMany).toHaveBeenCalledWith({
+        data: [player(3), player(4)],
+      });
+      // Locked, then cleared, then refilled.
+      const order = (m: jest.Mock) => m.mock.invocationCallOrder[0];
+      expect(order(mockCtx.prisma.checkOut.updateMany as any)).toBeLessThan(
+        order(mockCtx.prisma.player.deleteMany as any),
+      );
+      expect(order(mockCtx.prisma.player.deleteMany as any)).toBeLessThan(
+        order(mockCtx.prisma.player.createMany as any),
+      );
+    });
+
+    it('fails if the checkout belongs to another convention', async () => {
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 2,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
+      });
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('checkout not found');
+    });
+
+    it("fails if an attendee edits someone else's checkout", async () => {
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 8,
+          convention: { playAndWinOpen: true },
+        },
+      });
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).rejects.toThrow('not your checkout');
+    });
+
+    it('fails once Play & Win is closed', async () => {
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: false },
+        },
+      });
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).rejects.toThrow('play and win closed');
+      expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['not submitted yet', { submitted: false, _count: { players: 0 } }],
+      // Made outside Play & Win, so created submitted with no players.
+      ['submitted with no players', { _count: { players: 0 } }],
+    ])('fails if there is no play to edit (%s)', async (_label, overrides) => {
+      mockCheckOut(overrides);
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('no play to edit');
+      expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no players', [], 'no players'],
+      ['too many players', [1, 2, 3, 4, 5, 6].map(player), 'too many players'],
+      ['a bad rating', [{ ...player(1), rating: 69 }], 'invalid rating'],
+      ['a player listed twice', [player(1), player(1)], 'duplicate player'],
+    ])(
+      'applies the submission rules: rejects %s',
+      async (_label, players, message) => {
+        mockCheckOut();
+
+        await expect(
+          service.editPrizeEntry(1, players, ctx, staff),
+        ).rejects.toThrow(message);
+        expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects players from another convention', async () => {
+      mockCheckOut();
+      mockCtx.prisma.attendee.count.mockResolvedValue(1);
+
+      await expect(
+        service.editPrizeEntry(1, [player(1), player(2)], ctx, staff),
+      ).rejects.toThrow('player not in convention');
+      expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('fails without touching players if the play is no longer submitted', async () => {
+      mockCheckOut();
+      mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('no play to edit');
+      expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
+      expect(mockCtx.prisma.player.createMany).not.toHaveBeenCalled();
+    });
+
+    it('fails if creating the new players fails', async () => {
+      mockCheckOut();
+      mockCtx.prisma.player.createMany.mockRejectedValue(new Error('db'));
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, staff),
+      ).rejects.toThrow('failed creating players');
     });
   });
 
@@ -769,7 +1001,12 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: false,
-        attendee: { id: 1, conventionId: 1, userId: 7 },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
         copy: { game: { maxPlayers: 2 } },
       } as any);
 
@@ -807,6 +1044,7 @@ describe('CheckOutService', () => {
       expect(args.where.AND[0].attendee).toEqual({
         badgeNumber: '2410001',
         conventionId: 1,
+        convention: { playAndWinOpen: true },
       });
     });
 
@@ -822,6 +1060,7 @@ describe('CheckOutService', () => {
       expect(args.where.AND[0].attendee).toEqual({
         badgeNumber: '2410001',
         conventionId: 1,
+        convention: { playAndWinOpen: true },
         userId: 7,
       });
     });

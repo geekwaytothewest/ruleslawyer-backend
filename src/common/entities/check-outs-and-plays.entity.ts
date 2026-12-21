@@ -44,16 +44,26 @@ export class CheckOutWithCopyAndPlayersEntity extends CheckOutWithCopyEntity {
   players: PlayerWithAttendeeEntity[];
 }
 
-// The convention a play was at, identified for grouping and display.
+// The convention a play or checkout was at, identified for grouping and
+// display. playAndWinOpen says whether plays there can still be entered or
+// edited.
 export class PlayConventionEntity {
   id: number;
   name: string;
+  playAndWinOpen: boolean;
 }
 
-// The user's own badge on a play, reduced to the convention it was for.
+// The user's own badge on a play or checkout, reduced to the convention it
+// was for.
 export class PlayAttendeeEntity {
   @ApiProperty({ type: () => PlayConventionEntity })
   convention: PlayConventionEntity;
+}
+
+// One of the user's checkouts, with the convention it was at (via their badge).
+export class UserCheckOutEntity extends CheckOutWithCopyEntity {
+  @ApiProperty({ type: () => PlayAttendeeEntity })
+  attendee: PlayAttendeeEntity;
 }
 
 // The user's own Player row for a play, with the convention it was at and the
@@ -68,10 +78,11 @@ export class PlayWithCheckOutEntity extends PlayerEntity {
 
 // A user's library history across all of their badges (attendee records):
 // every checkout and every play they were recorded as a player in, both newest
-// first, each copy with its game and collection. Used by GET /user/:id/checkOutsAndPlays.
+// first, each copy with its game and collection and each with its convention.
+// Used by GET /user/:id/checkOutsAndPlays.
 export class CheckOutsAndPlaysEntity {
-  @ApiProperty({ type: () => CheckOutWithCopyEntity, isArray: true })
-  checkOuts: CheckOutWithCopyEntity[];
+  @ApiProperty({ type: () => UserCheckOutEntity, isArray: true })
+  checkOuts: UserCheckOutEntity[];
 
   @ApiProperty({ type: () => PlayWithCheckOutEntity, isArray: true })
   plays: PlayWithCheckOutEntity[];

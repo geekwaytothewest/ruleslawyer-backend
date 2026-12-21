@@ -215,18 +215,22 @@ describe('UserService', () => {
       const result = await service.getCheckOutsAndPlays(9, ctx);
 
       expect(result).toEqual({ checkOuts, plays });
+      const convention = {
+        select: { id: true, name: true, playAndWinOpen: true },
+      };
       expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith({
         where: { attendee: { userId: 9 } },
         orderBy: { checkOut: 'desc' },
-        include: { copy: { include: { game: true, collection: true } } },
+        include: {
+          copy: { include: { game: true, collection: true } },
+          attendee: { select: { convention } },
+        },
       });
       expect(mockCtx.prisma.player.findMany).toHaveBeenCalledWith({
         where: { attendee: { userId: 9 } },
         orderBy: { checkOut: { checkOut: 'desc' } },
         include: {
-          attendee: {
-            select: { convention: { select: { id: true, name: true } } },
-          },
+          attendee: { select: { convention } },
           checkOut: {
             include: {
               copy: { include: { game: true, collection: true } },

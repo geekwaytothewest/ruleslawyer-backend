@@ -54,6 +54,7 @@ describe('ConventionService', () => {
         size: 3000,
         cancelled: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       });
 
       const con = await service.createConvention(
@@ -97,6 +98,7 @@ describe('ConventionService', () => {
         size: null,
         cancelled: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       });
 
       const convention = await service.convention(
@@ -136,6 +138,7 @@ describe('ConventionService', () => {
         playAndWinCollectionId: null,
         doorPrizeCollectionId: null,
         tteConventionId: '',
+        playAndWinOpen: true,
         users: [
           {
             id: 1,
@@ -177,6 +180,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: null,
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -210,6 +214,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -247,6 +252,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -288,6 +294,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -331,6 +338,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -397,6 +405,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -464,6 +473,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -552,6 +562,7 @@ describe('ConventionService', () => {
         startDate: new Date(),
         endDate: new Date(),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
         annual: '1st Testable',
         size: 300,
         registrationUrl: 'fakeurl',
@@ -618,6 +629,7 @@ describe('ConventionService', () => {
         typeId: 1,
         startDate: new Date('2026-05-01'),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
       } as any);
 
       jest
@@ -671,6 +683,7 @@ describe('ConventionService', () => {
         typeId: 1,
         startDate: new Date('2026-05-01'),
         tteConventionId: 'fakeid',
+        playAndWinOpen: true,
       } as any);
 
       jest

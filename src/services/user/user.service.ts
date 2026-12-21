@@ -111,11 +111,18 @@ export class UserService {
 
   async getCheckOutsAndPlays(userId: number, ctx: Context) {
     try {
+      // The collection says whether a play counts toward Play & Win
+      // (allowWinning), and the convention whether it is still open.
+      const convention = {
+        select: { id: true, name: true, playAndWinOpen: true },
+      };
       const checkOuts = await ctx.prisma.checkOut.findMany({
         where: { attendee: { userId: userId } },
         orderBy: { checkOut: 'desc' },
-        // The collection says whether a play can be entered (allowWinning).
-        include: { copy: { include: { game: true, collection: true } } },
+        include: {
+          copy: { include: { game: true, collection: true } },
+          attendee: { select: { convention } },
+        },
       });
 
       // Each play carries the convention it was at (via the user's own badge),
@@ -127,9 +134,7 @@ export class UserService {
         where: { attendee: { userId: userId } },
         orderBy: { checkOut: { checkOut: 'desc' } },
         include: {
-          attendee: {
-            select: { convention: { select: { id: true, name: true } } },
-          },
+          attendee: { select: { convention } },
           checkOut: {
             include: {
               copy: { include: { game: true, collection: true } },
@@ -150,11 +155,12 @@ export class UserService {
     }
   }
 
-  // One of the user's own checkouts, for entering a play: its copy, game and
-  // collection (allowWinning), and the user's badge on it with its convention.
+  // One of the user's own checkouts, for entering or editing a play: its copy,
+  // game and collection (allowWinning), the user's badge on it with its
+  // convention, and the players already entered (none until it's submitted).
   // Null when there is no such checkout or it was made on someone else's badge,
   // so another user's checkout is indistinguishable from a missing one. Only
-  // the badge fields the form shows are selected.
+  // the badge fields the form shows are selected, for players as for the user.
   async getPlayEntry(userId: number, checkOutId: number, ctx: Context) {
     try {
       return await ctx.prisma.checkOut.findFirst({
@@ -167,7 +173,20 @@ export class UserService {
               badgeName: true,
               badgeNumber: true,
               conventionId: true,
-              convention: { select: { id: true, name: true } },
+              convention: {
+                select: { id: true, name: true, playAndWinOpen: true },
+              },
+            },
+          },
+          players: {
+            orderBy: { id: 'asc' },
+            select: {
+              attendeeId: true,
+              rating: true,
+              wantToWin: true,
+              attendee: {
+                select: { id: true, badgeName: true, badgeNumber: true },
+              },
             },
           },
         },

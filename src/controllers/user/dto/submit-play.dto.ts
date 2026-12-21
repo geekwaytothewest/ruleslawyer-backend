@@ -34,7 +34,8 @@ export class SubmitPlayPlayerDto {
   wantToWin: boolean;
 }
 
-// The players at the table for a play: POST /user/:id/play/:checkOutId.
+// The players at the table for a play: POST /user/:id/play/:checkOutId to
+// enter it, PUT to replace the players of one already entered.
 export class SubmitPlayDto {
   @ApiProperty({ type: [SubmitPlayPlayerDto] })
   @IsArray()

@@ -102,6 +102,7 @@ describe('OrganizationController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       const organization = {
