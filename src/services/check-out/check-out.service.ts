@@ -423,9 +423,9 @@ export class CheckOutService {
   }
 
   // Check a prize entry before it is saved. The checkout must belong to the
-  // scope's convention (and, for attendee-only callers, to them) and be
-  // checked in; to submit, it must not be submitted yet, and to edit, it must
-  // already have a play. The players must be 1 to maxPlayers + 1 distinct
+  // scope's convention (and, for attendee-only callers, to them), Play & Win
+  // must still be open there, and the checkout must be checked in; to submit,
+  // it must not be submitted yet, and to edit, it must already have a play. The players must be 1 to maxPlayers + 1 distinct
   // attendees of the convention, rated at most 5. Sets each player's
   // checkOutId. Rejects with the reason otherwise.
   private async validatePrizeEntry(
@@ -441,7 +441,9 @@ export class CheckOutService {
         id: checkOutId,
       },
       include: {
-        attendee: true,
+        attendee: {
+          include: { convention: { select: { playAndWinOpen: true } } },
+        },
         copy: {
           include: {
             game: true,
@@ -472,6 +474,15 @@ export class CheckOutService {
         `User ${scope.attendeeUserId} attempted to ${action} checkoutId=${checkOutId} belonging to attendeeId=${checkOut.attendeeId}`,
       );
       return Promise.reject(new ForbiddenException('not your checkout'));
+    }
+
+    // Closing Play & Win cuts off entries and edits for everyone, staff
+    // included; reopening it allows a late fix.
+    if (!checkOut.attendee.convention.playAndWinOpen) {
+      this.logger.error(
+        `Attempt to ${action} play with checkoutId=${checkOutId} while Play & Win is closed for conventionId=${scope.conventionId}`,
+      );
+      return Promise.reject(new ConflictException('play and win closed'));
     }
 
     if (!checkOut.checkIn) {
@@ -595,9 +606,11 @@ export class CheckOutService {
             {
               // Badge numbers are only unique per convention, and attendee-only
               // callers may only list their own badge's checkouts.
+              // Nothing can be entered once Play & Win is closed.
               attendee: {
                 badgeNumber: attendeeBadgeNumber,
                 conventionId: Number(scope.conventionId),
+                convention: { playAndWinOpen: true },
                 ...(scope.attendeeUserId !== undefined && {
                   userId: scope.attendeeUserId,
                 }),

@@ -66,6 +66,7 @@ describe('ConventionController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.create.mockResolvedValueOnce(convention);
@@ -138,6 +139,7 @@ describe('ConventionController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValueOnce(convention);
@@ -186,6 +188,7 @@ describe('ConventionController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: 'fake id',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValueOnce({
@@ -266,6 +269,17 @@ describe('ConventionController', () => {
       expect(dto).toEqual({ name: 'Moved' });
       expect(dto).not.toHaveProperty('organization');
     });
+
+    it('should accept opening or closing Play & Win, as a boolean only', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      const validate = (value: unknown) =>
+        pipe.transform(value, { type: 'body', metatype: UpdateConventionDto });
+
+      await expect(validate({ playAndWinOpen: false })).resolves.toEqual({
+        playAndWinOpen: false,
+      });
+      await expect(validate({ playAndWinOpen: 'no' })).rejects.toThrow();
+    });
   });
 
   describe('syncTabletopEventsAttendees', () => {
@@ -292,6 +306,7 @@ describe('ConventionController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: 'fake id',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.attendee.deleteMany.mockResolvedValueOnce({

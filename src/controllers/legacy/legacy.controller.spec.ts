@@ -265,6 +265,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -350,6 +351,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -424,6 +426,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -498,6 +501,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -583,6 +587,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -632,6 +637,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -719,6 +725,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -806,6 +813,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1212,6 +1220,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1343,6 +1352,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1477,6 +1487,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1572,6 +1583,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1669,6 +1681,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1768,6 +1781,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1862,6 +1876,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -1958,6 +1973,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -2052,6 +2068,7 @@ describe('LegacyController', () => {
         playAndWinWinnersAnnounced: false,
         playAndWinWinnersSelected: false,
         tteConventionId: '',
+        playAndWinOpen: true,
       };
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(convention);
@@ -2318,7 +2335,12 @@ describe('LegacyController', () => {
         attendeeId: 1,
         submitted: false,
         copyId: 1,
-        attendee: { id: 1, conventionId: 1, userId: attendeeUserId },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: attendeeUserId,
+          convention: { playAndWinOpen: true },
+        },
       };
       mockCtx.prisma.checkOut.findUnique.mockResolvedValue(checkOut as any);
       mockCtx.prisma.attendee.count.mockResolvedValue(1);

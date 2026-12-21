@@ -39,13 +39,16 @@ import { AttendeeService } from '../../services/attendee/attendee.service';
 import { CheckOutService } from '../../services/check-out/check-out.service';
 
 // Players can be entered for a checkout's play, first or as an edit, only
-// for a copy in a Play & Win collection and only once it is checked in. A
-// checkout outside Play & Win when it was made is created submitted with no
-// players: it has no play to enter or edit, even if its collection has joined
-// Play & Win since.
+// for a copy in a Play & Win collection, only while Play & Win is open at its
+// convention, and only once it is checked in. A checkout outside Play & Win
+// when it was made is created submitted with no players: it has no play to
+// enter or edit, even if its collection has joined Play & Win since.
 function assertPlayEnterable(checkOut: PlayEntryCheckOutEntity) {
   if (!checkOut.copy?.collection.allowWinning) {
     throw new ConflictException('not a play and win game');
+  }
+  if (!checkOut.attendee.convention.playAndWinOpen) {
+    throw new ConflictException('play and win closed');
   }
   if (!checkOut.checkIn) {
     throw new ConflictException('not checked in');
@@ -220,7 +223,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take players: not a Play & Win game, or not checked in.',
+      'The checkout cannot take players: not a Play & Win game, Play & Win is closed at its convention, or not checked in.',
   })
   @Get(':id/play/:checkOutId/attendees')
   async searchPlayers(
@@ -253,7 +256,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+      'The checkout cannot take a play: not a Play & Win game, Play & Win is closed at its convention, not checked in, or already submitted.',
   })
   @Post(':id/play/:checkOutId')
   async submitPlay(
@@ -295,7 +298,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout has no play to edit: not a Play & Win game, not checked in, or not submitted yet.',
+      'The checkout has no play to edit: not a Play & Win game, Play & Win is closed at its convention, not checked in, or not submitted yet.',
   })
   @Put(':id/play/:checkOutId')
   async editPlay(

@@ -338,6 +338,9 @@ model Convention {
   /// Convention id in the external Tabletop.Events system.
   tteConventionId   String?
   collections       ConventionCollections[]
+  /// Whether Play & Win plays can still be entered or edited. Staff close it to
+  /// cut off entries (e.g. before the prize drawing).
+  playAndWinOpen    Boolean                     @default(true)
 
   @@unique([name, organizationId])
 }

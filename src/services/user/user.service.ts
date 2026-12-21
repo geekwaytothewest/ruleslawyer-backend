@@ -111,11 +111,18 @@ export class UserService {
 
   async getCheckOutsAndPlays(userId: number, ctx: Context) {
     try {
+      // The collection says whether a play counts toward Play & Win
+      // (allowWinning), and the convention whether it is still open.
+      const convention = {
+        select: { id: true, name: true, playAndWinOpen: true },
+      };
       const checkOuts = await ctx.prisma.checkOut.findMany({
         where: { attendee: { userId: userId } },
         orderBy: { checkOut: 'desc' },
-        // The collection says whether a play can be entered (allowWinning).
-        include: { copy: { include: { game: true, collection: true } } },
+        include: {
+          copy: { include: { game: true, collection: true } },
+          attendee: { select: { convention } },
+        },
       });
 
       // Each play carries the convention it was at (via the user's own badge),
@@ -127,9 +134,7 @@ export class UserService {
         where: { attendee: { userId: userId } },
         orderBy: { checkOut: { checkOut: 'desc' } },
         include: {
-          attendee: {
-            select: { convention: { select: { id: true, name: true } } },
-          },
+          attendee: { select: { convention } },
           checkOut: {
             include: {
               copy: { include: { game: true, collection: true } },
@@ -168,7 +173,9 @@ export class UserService {
               badgeName: true,
               badgeNumber: true,
               conventionId: true,
-              convention: { select: { id: true, name: true } },
+              convention: {
+                select: { id: true, name: true, playAndWinOpen: true },
+              },
             },
           },
           players: {

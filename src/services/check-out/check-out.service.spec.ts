@@ -586,7 +586,12 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: false,
-        attendee: { id: 1, conventionId: 1, userId: 7 },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
         copy: { game: { maxPlayers: 4 } },
         ...overrides,
       } as any);
@@ -607,7 +612,14 @@ describe('CheckOutService', () => {
     });
 
     it('should fail if the checkout belongs to another convention', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 2, userId: 7 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 2,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, staff),
@@ -615,7 +627,14 @@ describe('CheckOutService', () => {
     });
 
     it("should fail if an attendee submits someone else's checkout", async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: 8 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 8,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
@@ -623,7 +642,14 @@ describe('CheckOutService', () => {
     });
 
     it('should fail if an attendee submits an unclaimed badge checkout', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: null,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.submitPrizeEntry(1, [player(1)], ctx, attendee7),
@@ -637,6 +663,28 @@ describe('CheckOutService', () => {
         service.submitPrizeEntry(1, [player(1)], ctx, staff),
       ).rejects.toThrow('not checked in');
     });
+
+    it.each([
+      ['staff', { conventionId: 1 }],
+      ['an attendee', { conventionId: 1, attendeeUserId: 7 }],
+    ])(
+      'should fail for %s once Play & Win is closed',
+      async (_label, scope: PrizeEntryScope) => {
+        mockCheckOut({
+          attendee: {
+            id: 1,
+            conventionId: 1,
+            userId: 7,
+            convention: { playAndWinOpen: false },
+          },
+        });
+
+        await expect(
+          service.submitPrizeEntry(1, [player(1)], ctx, scope),
+        ).rejects.toThrow('play and win closed');
+        expect(mockCtx.prisma.checkOut.updateMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('should fail if already submitted', async () => {
       mockCheckOut({ submitted: true });
@@ -706,7 +754,14 @@ describe('CheckOutService', () => {
     });
 
     it('should submit a play for staff', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: null } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: null,
+          convention: { playAndWinOpen: true },
+        },
+      });
       mockCtx.prisma.attendee.count.mockResolvedValue(2);
 
       await expect(
@@ -749,7 +804,12 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: true,
-        attendee: { id: 1, conventionId: 1, userId: 7 },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
         copy: { game: { maxPlayers: 4 } },
         _count: { players: 2 },
         ...overrides,
@@ -794,7 +854,14 @@ describe('CheckOutService', () => {
     });
 
     it('fails if the checkout belongs to another convention', async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 2, userId: 7 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 2,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.editPrizeEntry(1, [player(1)], ctx, staff),
@@ -802,11 +869,34 @@ describe('CheckOutService', () => {
     });
 
     it("fails if an attendee edits someone else's checkout", async () => {
-      mockCheckOut({ attendee: { id: 1, conventionId: 1, userId: 8 } });
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 8,
+          convention: { playAndWinOpen: true },
+        },
+      });
 
       await expect(
         service.editPrizeEntry(1, [player(1)], ctx, attendee7),
       ).rejects.toThrow('not your checkout');
+    });
+
+    it('fails once Play & Win is closed', async () => {
+      mockCheckOut({
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: false },
+        },
+      });
+
+      await expect(
+        service.editPrizeEntry(1, [player(1)], ctx, attendee7),
+      ).rejects.toThrow('play and win closed');
+      expect(mockCtx.prisma.player.deleteMany).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -911,7 +1001,12 @@ describe('CheckOutService', () => {
         checkIn: new Date(),
         copyId: 1,
         submitted: false,
-        attendee: { id: 1, conventionId: 1, userId: 7 },
+        attendee: {
+          id: 1,
+          conventionId: 1,
+          userId: 7,
+          convention: { playAndWinOpen: true },
+        },
         copy: { game: { maxPlayers: 2 } },
       } as any);
 
@@ -949,6 +1044,7 @@ describe('CheckOutService', () => {
       expect(args.where.AND[0].attendee).toEqual({
         badgeNumber: '2410001',
         conventionId: 1,
+        convention: { playAndWinOpen: true },
       });
     });
 
@@ -964,6 +1060,7 @@ describe('CheckOutService', () => {
       expect(args.where.AND[0].attendee).toEqual({
         badgeNumber: '2410001',
         conventionId: 1,
+        convention: { playAndWinOpen: true },
         userId: 7,
       });
     });

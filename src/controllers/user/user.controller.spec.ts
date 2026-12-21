@@ -250,7 +250,7 @@ describe('UserController', () => {
           badgeName: 'Ada',
           badgeNumber: '7',
           conventionId: 2,
-          convention: { id: 2, name: 'Geekway 2026' },
+          convention: { id: 2, name: 'Geekway 2026', playAndWinOpen: true },
         },
         players: [],
         ...overrides,
@@ -376,6 +376,18 @@ describe('UserController', () => {
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
         ['no copy linked', { copy: null }],
+        [
+          'Play & Win closed',
+          {
+            attendee: {
+              ...entry().attendee,
+              convention: {
+                ...entry().attendee.convention,
+                playAndWinOpen: false,
+              },
+            },
+          },
+        ],
         ['not checked in', { checkIn: null }],
         // Made outside Play & Win, so created submitted with no players.
         ['submitted with no play', { submitted: true }],
@@ -463,6 +475,18 @@ describe('UserController', () => {
           'not a Play & Win game',
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
+        [
+          'Play & Win closed',
+          {
+            attendee: {
+              ...entry().attendee,
+              convention: {
+                ...entry().attendee.convention,
+                playAndWinOpen: false,
+              },
+            },
+          },
+        ],
         ['not checked in', { checkIn: null }],
         ['already submitted', entered()],
         ['submitted with no play', { submitted: true }],
@@ -500,7 +524,12 @@ describe('UserController', () => {
         // submitPrizeEntry's own lookup of the checkout.
         mockCtx.prisma.checkOut.findUnique.mockResolvedValue({
           ...entry(),
-          attendee: { id: 7, conventionId: 2, userId: 9 },
+          attendee: {
+            id: 7,
+            conventionId: 2,
+            userId: 9,
+            convention: { playAndWinOpen: true },
+          },
         });
         mockCtx.prisma.attendee.count.mockResolvedValue(1);
 
@@ -548,6 +577,18 @@ describe('UserController', () => {
           'not a Play & Win game',
           {
             copy: { ...entry().copy, collection: { allowWinning: false } },
+          },
+        ],
+        [
+          'Play & Win closed',
+          {
+            attendee: {
+              ...entry().attendee,
+              convention: {
+                ...entry().attendee.convention,
+                playAndWinOpen: false,
+              },
+            },
           },
         ],
         ['not checked in', { checkIn: null }],
