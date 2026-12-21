@@ -1,8 +1,15 @@
 import {
+  Body,
+  ConflictException,
   Controller,
   Get,
   Param,
+  ParseIntPipe,
+  Post,
+  Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -10,17 +17,39 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiNotFoundResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
 import { UserService } from '../../services/user/user.service';
 import { User as UserModel } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
 import { AttendeeWithConventionEntity } from '../../common/entities/attendee-with-convention.entity';
 import { CheckOutsAndPlaysEntity } from '../../common/entities/check-outs-and-plays.entity';
+import {
+  PlayEntryCheckOutEntity,
+  PlayerSearchResultEntity,
+} from '../../common/entities/play-entry.entity';
+import { CheckOutEntity } from '../../common/entities/check-out.entity';
+import { SubmitPlayDto } from './dto/submit-play.dto';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { UserGuard } from '../../guards/user/user.guard';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
+import { CheckOutService } from '../../services/check-out/check-out.service';
+
+// A play can be entered for a checkout only once its copy is checked in, only
+// once, and only for a copy in a Play & Win collection.
+function assertPlayEnterable(checkOut: PlayEntryCheckOutEntity) {
+  if (!checkOut.copy?.collection.allowWinning) {
+    throw new ConflictException('not a play and win game');
+  }
+  if (!checkOut.checkIn) {
+    throw new ConflictException('not checked in');
+  }
+  if (checkOut.submitted) {
+    throw new ConflictException('already submitted');
+  }
+}
 
 @ApiTags('users')
 @ApiBearerAuth('jwt')
@@ -31,6 +60,7 @@ export class UserController {
   constructor(
     private readonly userService: UserService,
     private readonly attendeeService: AttendeeService,
+    private readonly checkOutService: CheckOutService,
     private readonly prismaService: PrismaService,
   ) {
     this.ctx = {
@@ -143,5 +173,133 @@ export class UserController {
     }
 
     return this.userService.getCheckOutsAndPlays(user.id, this.ctx);
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: PlayEntryCheckOutEntity,
+    description:
+      "One of the user's checkouts, for entering a play: its copy, game and collection (allowWinning says whether it counts toward Play & Win), and the user's badge on it with its convention.",
+  })
+  @ApiNotFoundResponse({
+    description:
+      'No user with that id or email, or no checkout with that id on one of their badges.',
+  })
+  @Get(':id/play/:checkOutId')
+  async getPlayEntry(
+    @Param('id') id: string,
+    @Param('checkOutId', ParseIntPipe) checkOutId: number,
+  ): Promise<PlayEntryCheckOutEntity> {
+    const user = await this.findUser(id);
+    return this.findPlayEntry(user.id, checkOutId);
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: PlayerSearchResultEntity,
+    description:
+      "Attendees of the checkout's convention to add as players: an exact badge number, or names whose words start with the search's words (3+ characters). tooBroad, with no attendees, when too many match.",
+  })
+  @ApiNotFoundResponse({
+    description:
+      'No user with that id or email, or no checkout with that id on one of their badges.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+  })
+  @Get(':id/play/:checkOutId/attendees')
+  async searchPlayers(
+    @Param('id') id: string,
+    @Param('checkOutId', ParseIntPipe) checkOutId: number,
+    @Query('search') search: string,
+  ): Promise<PlayerSearchResultEntity> {
+    const user = await this.findUser(id);
+    const checkOut = await this.findPlayEntry(user.id, checkOutId);
+    // Searching is only for entering a play, so a checkout that can't take one
+    // doesn't open its convention's attendee list.
+    assertPlayEnterable(checkOut);
+
+    return this.attendeeService.searchPlayers(
+      checkOut.attendee.conventionId,
+      search,
+      this.ctx,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOkResponse({
+    type: CheckOutEntity,
+    description: 'The checkout, now submitted.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'No user with that id or email, or no checkout with that id on one of their badges.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+  })
+  @Post(':id/play/:checkOutId')
+  async submitPlay(
+    @Param('id') id: string,
+    @Param('checkOutId', ParseIntPipe) checkOutId: number,
+    @Body() body: SubmitPlayDto,
+  ) {
+    const user = await this.findUser(id);
+    const checkOut = await this.findPlayEntry(user.id, checkOutId);
+    assertPlayEnterable(checkOut);
+
+    // submitPrizeEntry enforces the rest: ownership (again), the player limit,
+    // ratings, no duplicate players, every player at this convention, and a
+    // single submission even under concurrent requests.
+    return this.checkOutService.submitPrizeEntry(
+      checkOut.id,
+      body.players.map((p) => ({
+        checkOutId: checkOut.id,
+        attendeeId: p.attendeeId,
+        rating: p.rating ?? null,
+        wantToWin: p.wantToWin,
+      })),
+      this.ctx,
+      {
+        conventionId: checkOut.attendee.conventionId,
+        attendeeUserId: user.id,
+      },
+    );
+  }
+
+  // The user named by :id, a numeric id or an email.
+  private async findUser(id: string): Promise<UserModel> {
+    const user = await this.userService.user(
+      isNaN(Number(id)) ? { email: String(id) } : { id: Number(id) },
+      this.ctx,
+    );
+
+    if (!user) {
+      throw new NotFoundException();
+    }
+
+    return user;
+  }
+
+  // The user's own checkout, or NotFound: another user's checkout is reported
+  // the same as a missing one.
+  private async findPlayEntry(
+    userId: number,
+    checkOutId: number,
+  ): Promise<PlayEntryCheckOutEntity> {
+    const checkOut = await this.userService.getPlayEntry(
+      userId,
+      checkOutId,
+      this.ctx,
+    );
+
+    if (!checkOut) {
+      throw new NotFoundException('checkout not found');
+    }
+
+    return checkOut;
   }
 }

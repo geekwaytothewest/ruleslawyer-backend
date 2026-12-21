@@ -8,6 +8,10 @@ import {
   loggableError,
 } from '../../utils/attendee-log';
 
+// Player search limits (see searchPlayers).
+export const PLAYER_SEARCH_MIN_LENGTH = 3;
+export const PLAYER_SEARCH_MAX_RESULTS = 25;
+
 @Injectable()
 export class AttendeeService {
   private readonly logger: RuleslawyerLogger = new RuleslawyerLogger(
@@ -142,6 +146,73 @@ export class AttendeeService {
     } catch (ex) {
       this.logger.error(
         `Failed to get attendees for conventionId=${conventionId}, ex=${loggableError(ex)}`,
+      );
+      return Promise.reject(ex);
+    }
+  }
+
+  // Find attendees of a convention to add as players to a play: an exact badge
+  // number, or a name where every word of the search starts a word of the badge
+  // name ("ada lov" finds "Ada Lovelace"). Name searches need at least
+  // PLAYER_SEARCH_MIN_LENGTH characters. Same anti-enumeration rule as the
+  // legacy prize-entry attendee search: more than PLAYER_SEARCH_MAX_RESULTS
+  // matches is refused as too broad, so no single query can pull a large slice
+  // of the attendee list. These are other people's records, so only id and
+  // badge name are returned.
+  async searchPlayers(
+    conventionId: number,
+    search: string,
+    ctx: Context,
+  ): Promise<{
+    attendees: { id: number; badgeName: string }[];
+    tooBroad: boolean;
+  }> {
+    const query = (search ?? '').trim();
+    const select = { id: true, badgeName: true };
+    const orderBy = { badgeName: 'asc' } as const;
+
+    try {
+      if (!query) {
+        return { attendees: [], tooBroad: false };
+      }
+
+      let matches = await ctx.prisma.attendee.findMany({
+        where: { conventionId: conventionId, badgeNumber: query },
+        select,
+        orderBy,
+      });
+
+      if (!matches.length && query.length >= PLAYER_SEARCH_MIN_LENGTH) {
+        const words = query.toLowerCase().split(/\s+/);
+        // The database narrows to names containing every word; the prefix rule
+        // is applied here, as Prisma has no word-start filter.
+        const candidates = await ctx.prisma.attendee.findMany({
+          where: {
+            conventionId: conventionId,
+            AND: words.map((w) => ({
+              badgeName: { contains: w, mode: 'insensitive' as const },
+            })),
+          },
+          select,
+          orderBy,
+        });
+        matches = candidates.filter((a) => {
+          const nameWords = a.badgeName.toLowerCase().split(/\s+/);
+          return words.every((w) => nameWords.some((n) => n.startsWith(w)));
+        });
+      }
+
+      if (matches.length > PLAYER_SEARCH_MAX_RESULTS) {
+        this.logger.warn(
+          `Player search for conventionId=${conventionId} matched ${matches.length} (> ${PLAYER_SEARCH_MAX_RESULTS}); refusing as too broad`,
+        );
+        return { attendees: [], tooBroad: true };
+      }
+
+      return { attendees: matches, tooBroad: false };
+    } catch (ex) {
+      this.logger.error(
+        `Failed to search players for conventionId=${conventionId}, ex=${loggableError(ex)}`,
       );
       return Promise.reject(ex);
     }

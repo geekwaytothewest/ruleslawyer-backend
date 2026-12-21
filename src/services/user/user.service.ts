@@ -104,4 +104,30 @@ export class UserService {
       return Promise.reject(ex);
     }
   }
+
+  // One of the user's own checkouts, for entering a play: its copy, game and
+  // collection (allowWinning), and the user's badge on it with its convention.
+  // Null when there is no such checkout or it was made on someone else's badge,
+  // so another user's checkout is indistinguishable from a missing one. Only
+  // the badge fields the form shows are selected.
+  async getPlayEntry(userId: number, checkOutId: number, ctx: Context) {
+    try {
+      return await ctx.prisma.checkOut.findFirst({
+        where: { id: checkOutId, attendee: { userId: userId } },
+        include: {
+          copy: { include: { game: true, collection: true } },
+          attendee: {
+            select: {
+              id: true,
+              badgeName: true,
+              conventionId: true,
+              convention: { select: { id: true, name: true } },
+            },
+          },
+        },
+      });
+    } catch (ex) {
+      return Promise.reject(ex);
+    }
+  }
 }

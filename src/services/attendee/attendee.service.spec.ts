@@ -823,4 +823,105 @@ describe('AttendeeService', () => {
       expectNoSecrets();
     });
   });
+
+  describe('searchPlayers', () => {
+    const person = (id: number, badgeName: string) => ({ id, badgeName });
+
+    it('returns nothing for an empty search without querying', async () => {
+      await expect(service.searchPlayers(1, '   ', ctx)).resolves.toEqual({
+        attendees: [],
+        tooBroad: false,
+      });
+      expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
+    });
+
+    it('finds an exact badge number first, selecting only id and badge name', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValueOnce([
+        person(7, 'Ada Lovelace'),
+      ] as any);
+
+      await expect(service.searchPlayers(1, ' 42 ', ctx)).resolves.toEqual({
+        attendees: [person(7, 'Ada Lovelace')],
+        tooBroad: false,
+      });
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledTimes(1);
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { conventionId: 1, badgeNumber: '42' },
+          select: { id: true, badgeName: true },
+        }),
+      );
+    });
+
+    it('matches names whose words start with every search word', async () => {
+      mockCtx.prisma.attendee.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          person(1, 'Ada Lovelace'),
+          // Contains "ada" and "lov", but no word starts with "lov".
+          person(2, 'Adam Glover'),
+          person(3, 'Lovell Adair'),
+        ] as any);
+
+      await expect(service.searchPlayers(1, 'Ada Lov', ctx)).resolves.toEqual({
+        attendees: [person(1, 'Ada Lovelace'), person(3, 'Lovell Adair')],
+        tooBroad: false,
+      });
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            conventionId: 1,
+            AND: [
+              { badgeName: { contains: 'ada', mode: 'insensitive' } },
+              { badgeName: { contains: 'lov', mode: 'insensitive' } },
+            ],
+          },
+          select: { id: true, badgeName: true },
+        }),
+      );
+    });
+
+    it('does not search names for fewer than 3 characters', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValueOnce([]);
+
+      await expect(service.searchPlayers(1, 'ad', ctx)).resolves.toEqual({
+        attendees: [],
+        tooBroad: false,
+      });
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses more than 25 matches as too broad', async () => {
+      mockCtx.prisma.attendee.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(
+          Array.from({ length: 26 }, (_, i) => person(i, `Sam ${i}`)) as any,
+        );
+
+      await expect(service.searchPlayers(1, 'sam', ctx)).resolves.toEqual({
+        attendees: [],
+        tooBroad: true,
+      });
+    });
+
+    it('returns exactly 25 matches', async () => {
+      const people = Array.from({ length: 25 }, (_, i) =>
+        person(i, `Sam ${i}`),
+      );
+      mockCtx.prisma.attendee.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(people as any);
+
+      await expect(service.searchPlayers(1, 'sam', ctx)).resolves.toEqual({
+        attendees: people,
+        tooBroad: false,
+      });
+    });
+
+    it('rejects when the query fails', async () => {
+      mockCtx.prisma.attendee.findMany.mockRejectedValue(new Error('db'));
+
+      await expect(service.searchPlayers(1, 'sam', ctx)).rejects.toThrow('db');
+    });
+  });
 });
