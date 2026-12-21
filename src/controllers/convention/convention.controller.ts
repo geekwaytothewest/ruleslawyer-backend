@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -8,6 +9,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -21,12 +23,15 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiAcceptedResponse,
+  ApiNotFoundResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
-import { Convention } from '@prisma/client';
+import { Convention, Prisma, PrismaClient } from '@prisma/client';
 import { ConventionEntity } from '../../common/entities/convention.entity';
 import { ConventionWithCollectionsEntity } from '../../common/entities/convention-with-collections.entity';
 import { ConventionWithTypeEntity } from '../../common/entities/convention-with-type.entity';
 import { AttendeeEntity } from '../../common/entities/attendee.entity';
+import { UserSummaryEntity } from '../../common/entities/user-summary.entity';
 import { CollectionEntity } from '../../common/entities/collection.entity';
 import { ConventionCollectionsEntity } from '../../common/entities/convention-collections.entity';
 import { CreateConventionDto } from './dto/create-convention.dto';
@@ -35,6 +40,7 @@ import { ImportAttendeesDto } from './dto/import-attendees.dto';
 import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
+import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
 import { PaginatedAttendeesDto } from './dto/paginated-attendees.dto';
 import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
 import { ConventionService } from '../../services/convention/convention.service';
@@ -51,6 +57,8 @@ import { CollectionService } from '../../services/collection/collection.service'
 import { User } from '../../modules/authz/user.decorator';
 import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
 import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
+import { UserService } from '../../services/user/user.service';
+import { UserConventionPermissionsService } from '../../services/user-convention-permissions/user-convention-permissions.service';
 
 @ApiTags('conventions')
 @ApiBearerAuth('jwt')
@@ -63,6 +71,8 @@ export class ConventionController {
     private readonly prismaService: PrismaService,
     private readonly attendeeService: AttendeeService,
     private readonly collectionService: CollectionService,
+    private readonly userService: UserService,
+    private readonly userConventionPermissionsService: UserConventionPermissionsService,
   ) {
     this.ctx = {
       prisma: prismaService,
@@ -288,5 +298,126 @@ export class ConventionController {
       },
       this.ctx,
     );
+  }
+
+  // Admin-only: searches every account on the platform, not just this
+  // convention's, so it is limited to admins, needs 3+ characters, and returns
+  // a short list of id, email and name.
+  @UseGuards(JwtAuthGuard, ConventionAdminGuard)
+  @ApiOkResponse({
+    type: UserSummaryEntity,
+    isArray: true,
+    description:
+      'Accounts to link to an attendee: those whose email or name contains every word of the search (3+ characters), at most 20, by name then email. Empty for a shorter search.',
+  })
+  @Get(':id/userSearch')
+  async searchUsers(@Query('search') search: string) {
+    return this.userService.searchUsers(search, this.ctx);
+  }
+
+  // Links an app account to one of the convention's attendees, or unlinks it.
+  // This is the staff counterpart of claiming a badge by QR code, so it is
+  // admin-only (PUT /attendee/:id deliberately can't touch the user), and like
+  // a claim it grants the user attendee access to the convention. Unlinking
+  // leaves the previous user's convention permissions as they are, as badge
+  // transfer and replacement do.
+  @UseGuards(JwtAuthGuard, ConventionAdminGuard)
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
+  @ApiOkResponse({ type: AttendeeEntity })
+  @ApiNotFoundResponse({
+    description:
+      'No attendee with that id at this convention, or no user with that id.',
+  })
+  @ApiConflictResponse({
+    description: 'The user already holds another badge at this convention.',
+  })
+  @Put(':id/attendee/:attendeeId/user')
+  async linkAttendeeUser(
+    @Param('id') id: string,
+    @Param('attendeeId', ParseIntPipe) attendeeId: number,
+    @Body() body: LinkAttendeeUserDto,
+  ) {
+    const conventionId = Number(id);
+
+    const attendee = await this.attendeeService.attendee(
+      { id: attendeeId },
+      this.ctx,
+    );
+
+    // The guard vouched for the convention in the path, so an attendee of
+    // another convention is reported as missing.
+    if (!attendee || attendee.conventionId !== conventionId) {
+      throw new NotFoundException('attendee not found');
+    }
+
+    if (body.userId === null) {
+      return this.attendeeService.updateAttendee(
+        {
+          where: { id: attendee.id },
+          data: { user: { disconnect: true } },
+        },
+        this.ctx,
+      );
+    }
+
+    const user = await this.userService.user({ id: body.userId }, this.ctx);
+
+    if (!user) {
+      throw new NotFoundException('user not found');
+    }
+
+    const existing = await this.attendeeService.getByUserIdAndConvention(
+      user.id,
+      conventionId,
+      this.ctx,
+    );
+
+    if (existing && existing.id !== attendee.id) {
+      throw new ConflictException(
+        `${user.email} is already linked to badge #${existing.badgeNumber} at this convention.`,
+      );
+    }
+
+    // Link the badge and grant attendee access together, as a QR claim does.
+    try {
+      return await this.ctx.prisma.$transaction(async (tx) => {
+        const txCtx: Context = { prisma: tx as PrismaClient };
+
+        const updated = await this.attendeeService.updateAttendee(
+          {
+            where: { id: attendee.id },
+            data: { user: { connect: { id: user.id } } },
+          },
+          txCtx,
+        );
+
+        await this.userConventionPermissionsService.upsertPermissions(
+          user.id,
+          conventionId,
+          { attendee: true },
+          txCtx,
+        );
+
+        return updated;
+      });
+    } catch (ex) {
+      // P2002: the user was linked to another badge at this convention since
+      // the check above (Attendee @@unique([conventionId, userId])).
+      if (
+        ex instanceof Prisma.PrismaClientKnownRequestError &&
+        ex.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `${user.email} is already linked to another badge at this convention.`,
+        );
+      }
+      throw ex;
+    }
   }
 }

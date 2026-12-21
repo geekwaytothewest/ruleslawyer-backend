@@ -10,6 +10,8 @@ import { ConventionReadGuard } from '../../guards/convention/convention-read.gua
 import { ConventionWriteGuard } from '../../guards/convention/convention-write.guard';
 import { OrganizationModule } from '../organization/organization.module';
 import { CollectionModule } from '../collection/collection.module';
+import { UserService } from '../../services/user/user.service';
+import { UserConventionPermissionsService } from '../../services/user-convention-permissions/user-convention-permissions.service';
 
 @Module({
   imports: [
@@ -26,6 +28,11 @@ import { CollectionModule } from '../collection/collection.module';
     PrismaService,
     ConventionReadGuard,
     ConventionWriteGuard,
+    // For linking users to attendees. Provided directly rather than imported:
+    // UserConventionPermissionsModule imports this module, so importing it
+    // back would be circular. Both services are stateless.
+    UserService,
+    UserConventionPermissionsService,
   ],
   exports: [ConventionService, ConventionReadGuard, ConventionWriteGuard],
 })

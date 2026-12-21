@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AttendeeEntity } from '../../../common/entities/attendee.entity';
+import { AttendeeWithLinkedUserEntity } from '../../../common/entities/attendee-with-linked-user.entity';
 
 // Response shape for the paginated `:id/attendees` listing. Each item is an
-// attendee with its pronouns and badge type.
+// attendee with its pronouns, badge type, and linked user (id, email, name).
 export class PaginatedAttendeesDto {
-  @ApiProperty({ type: AttendeeEntity, isArray: true })
-  data: AttendeeEntity[];
+  @ApiProperty({ type: AttendeeWithLinkedUserEntity, isArray: true })
+  data: AttendeeWithLinkedUserEntity[];
 
   @ApiProperty({
     description: 'Total attendees matching the query (across all pages).',
