@@ -928,4 +928,76 @@ describe('AttendeeService', () => {
       await expect(service.searchPlayers(1, 'sam', ctx)).rejects.toThrow('db');
     });
   });
+
+  describe('previousPlayers', () => {
+    const tablemate = (id: number, badgeName: string, plays: number) => ({
+      id,
+      badgeName,
+      badgeNumber: String(100 + id),
+      _count: { players: plays },
+    });
+
+    it("queries the convention's attendees who shared a play with the user, leaving out the checkout's badge", async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([]);
+
+      await service.previousPlayers(2, 9, 7, ctx);
+
+      const playedTogether = {
+        checkOut: {
+          OR: [
+            { attendee: { userId: 9 } },
+            { players: { some: { attendee: { userId: 9 } } } },
+          ],
+        },
+      };
+      expect(mockCtx.prisma.attendee.findMany).toHaveBeenCalledWith({
+        where: {
+          conventionId: 2,
+          id: { not: 7 },
+          players: { some: playedTogether },
+        },
+        select: {
+          id: true,
+          badgeName: true,
+          badgeNumber: true,
+          _count: { select: { players: { where: playedTogether } } },
+        },
+      });
+    });
+
+    it('orders by plays together, then name, returning only id, badge name and number', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([
+        tablemate(1, 'Charles Babbage', 1),
+        tablemate(2, 'Grace Hopper', 3),
+        tablemate(3, 'Alan Turing', 1),
+      ] as any);
+
+      await expect(service.previousPlayers(2, 9, 7, ctx)).resolves.toEqual([
+        { id: 2, badgeName: 'Grace Hopper', badgeNumber: '102' },
+        { id: 3, badgeName: 'Alan Turing', badgeNumber: '103' },
+        { id: 1, badgeName: 'Charles Babbage', badgeNumber: '101' },
+      ]);
+    });
+
+    it('returns at most 12', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue(
+        Array.from({ length: 20 }, (_, i) =>
+          tablemate(i, `Sam ${String(i).padStart(2, '0')}`, i),
+        ) as any,
+      );
+
+      const result = await service.previousPlayers(2, 9, 7, ctx);
+
+      expect(result).toHaveLength(12);
+      // The most frequent tablemates are the ones kept.
+      expect(result[0].id).toBe(19);
+      expect(result[11].id).toBe(8);
+    });
+
+    it('rejects when the query fails', async () => {
+      mockCtx.prisma.attendee.findMany.mockRejectedValue(new Error('db'));
+
+      await expect(service.previousPlayers(2, 9, 7, ctx)).rejects.toThrow('db');
+    });
+  });
 });
