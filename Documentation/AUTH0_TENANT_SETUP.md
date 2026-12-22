@@ -53,8 +53,10 @@ it's the `AUTH0_DOMAIN` the Deploy CLI targets at import time (see the
 ## 2. The custom-claims Action (required)
 
 This is the piece most easily missed. The backend does **not** read standard
-OIDC claims — `validate()` rejects any token without a `user_email` claim, and
-uses `user_name` when auto-provisioning a user. These are **non-standard claim
+OIDC claims besides `sub`. `validate()` rejects any token without a `user_email`
+claim, uses it to claim an account created by email on a user's first sign-in,
+and uses `user_name` when auto-provisioning a user. After the first sign-in the
+account is found by `sub` alone. These are **non-standard claim
 names**, so Auth0 will not emit them unless an Action adds them.
 
 The Action lives at
@@ -72,7 +74,7 @@ exports.onExecutePostLogin = async (event, api) => {
 
 `a0deploy import` deploys the Action and binds it to the **post-login** trigger,
 so it runs for **every** client below — all of them hit the same API and the
-backend provisions the local `User` from `user_email` on first request (see
+backend binds or provisions the local `User` on first request (see
 "Token → User resolution" in [`AUTHORIZATION.md`](../AUTHORIZATION.md)). If login
 succeeds but the API returns `401`, this Action is the first thing to check.
 

@@ -22,11 +22,17 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     // the dedicated cover-art streaming endpoints, which re-include them with an
     // explicit `select` (which overrides this global omit). Writes are
     // unaffected: omit only changes the shape of read results.
+    //
+    // User.auth0Sub is omitted for a different reason: it's the account's
+    // sign-in identity, and many routes return User rows (org and convention
+    // user lists, attendee links). Filtering on it still works; only
+    // JwtStrategy and UserService.bindAuth0Sub need it, and neither reads it.
     super({
       adapter,
       omit: {
         game: { coverArt: true },
         copy: { coverArtOverride: true },
+        user: { auth0Sub: true },
       },
     });
   }

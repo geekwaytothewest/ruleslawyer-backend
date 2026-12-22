@@ -27,6 +27,7 @@ describe('UserService', () => {
         id: 1,
         name: 'Test User',
         email: 'test@geekway.com',
+        auth0Sub: null,
         username: 'testuser',
         superAdmin: false,
         pronounsId: 1,
@@ -76,12 +77,35 @@ describe('UserService', () => {
     });
   });
 
+  describe('bindAuth0Sub', () => {
+    it('binds the sub only while the account has none', async () => {
+      mockCtx.prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.bindAuth0Sub(1, 'auth0|abc', ctx)).resolves.toBe(
+        true,
+      );
+      expect(mockCtx.prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 1, auth0Sub: null },
+        data: { auth0Sub: 'auth0|abc' },
+      });
+    });
+
+    it('reports false when the account was already bound', async () => {
+      mockCtx.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.bindAuth0Sub(1, 'auth0|abc', ctx)).resolves.toBe(
+        false,
+      );
+    });
+  });
+
   describe('createUser', () => {
     it('should create a user', async () => {
       mockCtx.prisma.user.create.mockResolvedValue({
         id: 1,
         name: 'Test User',
         email: 'test@geekway.com',
+        auth0Sub: null,
         username: 'testuser',
         superAdmin: false,
         pronounsId: 1,
@@ -106,6 +130,7 @@ describe('UserService', () => {
       mockCtx.prisma.user.update.mockResolvedValue({
         id: 1,
         email: 'test@geekway.com',
+        auth0Sub: null,
         name: 'test user',
         superAdmin: false,
         username: 'testuser',

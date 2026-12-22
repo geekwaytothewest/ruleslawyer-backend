@@ -77,6 +77,19 @@ export class UserService {
     return userId;
   }
 
+  /**
+   * Binds an Auth0 sub to the account, only if it has none yet. True when this
+   * call bound it; false when the account already had a sub (another identity,
+   * or this one bound by a concurrent request), which is never overwritten.
+   */
+  async bindAuth0Sub(id: number, sub: string, ctx: Context): Promise<boolean> {
+    const { count } = await ctx.prisma.user.updateMany({
+      where: { id, auth0Sub: null },
+      data: { auth0Sub: sub },
+    });
+    return count === 1;
+  }
+
   async createUser(data: Prisma.UserCreateInput, ctx: Context): Promise<User> {
     try {
       return await ctx.prisma.user.create({

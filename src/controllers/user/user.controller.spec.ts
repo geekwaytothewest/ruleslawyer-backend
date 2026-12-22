@@ -40,6 +40,7 @@ describe('UserController', () => {
       const user = {
         id: 1,
         email: 'test@geekway.com',
+        auth0Sub: null,
         name: 'Test User',
         superAdmin: false,
         username: 'TestUser',
@@ -61,6 +62,7 @@ describe('UserController', () => {
       const user = {
         id: 1,
         email: 'test@geekway.com',
+        auth0Sub: null,
         name: 'Test User',
         superAdmin: false,
         username: 'TestUser',
@@ -89,6 +91,7 @@ describe('UserController', () => {
     const user = {
       id: 9,
       email: 'ada@geekway.com',
+      auth0Sub: null,
       name: 'Ada',
       username: null,
       superAdmin: false,
@@ -140,6 +143,7 @@ describe('UserController', () => {
     const user = {
       id: 9,
       email: 'ada@geekway.com',
+      auth0Sub: null,
       name: 'Ada',
       username: null,
       superAdmin: false,
@@ -223,6 +227,7 @@ describe('UserController', () => {
     const user = {
       id: 9,
       email: 'ada@geekway.com',
+      auth0Sub: null,
       name: 'Ada',
       username: null,
       superAdmin: false,
