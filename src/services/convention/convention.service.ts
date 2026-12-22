@@ -15,6 +15,7 @@ import { csvFormulaSafeOptions } from '../../utils/csv-safe';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { parse } from 'csv-parse';
 import { generateRegistrationCode } from '../../utils/registration-code';
+import { PronounsMatcher } from '../../utils/pronouns';
 
 // Convention type fields safe to embed in convention responses: every scalar
 // except the logo/logoSquare Bytes blobs, which would bloat every list payload.
@@ -405,6 +406,12 @@ export class ConventionService {
           }
         }
 
+        // One lookup for the whole batch; pronoun text is matched against it
+        // case-insensitively.
+        const pronounsMatcher = new PronounsMatcher(
+          await this.attendeeService.getPronouns(ctx),
+        );
+
         this.logger.log(`Getting attendees for ${tteBadges.length} badges`);
         const attendees: Prisma.AttendeeCreateInput[] = [];
         let count = 0;
@@ -466,20 +473,9 @@ export class ConventionService {
             barcode: '*' + badgeNumber + '*',
             tteBadgeNumber: b.badge_number,
             tteBadgeId: b.id,
-            pronouns: {
-              connectOrCreate: {
-                create: {
-                  pronouns: b.custom_fields?.Pronoun
-                    ? b.custom_fields.Pronoun
-                    : 'Prefer Not To Say',
-                },
-                where: {
-                  pronouns: b.custom_fields?.Pronoun
-                    ? b.custom_fields.Pronoun
-                    : 'Prefer Not To Say',
-                },
-              },
-            },
+            pronouns: pronounsMatcher.relationInput(
+              b.custom_fields?.Pronoun || 'Prefer Not To Say',
+            ),
             merch: merch,
           });
         }

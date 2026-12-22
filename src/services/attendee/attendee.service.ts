@@ -7,6 +7,7 @@ import {
   changedFields,
   loggableError,
 } from '../../utils/attendee-log';
+import { PronounsMatcher, PronounsRelationInput } from '../../utils/pronouns';
 
 // Player search limits (see searchPlayers).
 export const PLAYER_SEARCH_MIN_LENGTH = 3;
@@ -305,7 +306,8 @@ export class AttendeeService {
       fromBadgeNumber: string;
       newBadgeFirstName: string;
       newBadgeLastName: string;
-      // Free-text pronouns to connectOrCreate. Not exposed over HTTP (it would
+      // Free-text pronouns, connected case-insensitively or created (see
+      // pronounsRelationInput). Not exposed over HTTP (it would
       // let callers create arbitrary Pronouns rows); kept for internal callers.
       newBadgePronouns?: string;
       newBadgeEmail: string | null;
@@ -320,28 +322,13 @@ export class AttendeeService {
         `Transferring badge for conventionId=${conventionId}, fromBadgeNumber=${badgeTransferData.fromBadgeNumber}`,
       );
 
-      let pronounData: any = {
-        connectOrCreate: {
-          create: {
-            pronouns: badgeTransferData.newBadgePronouns
-              ? badgeTransferData.newBadgePronouns
-              : 'Prefer Not To Say',
-          },
-          where: {
-            pronouns: badgeTransferData.newBadgePronouns
-              ? badgeTransferData.newBadgePronouns
-              : 'Prefer Not To Say',
-          },
-        },
-      };
-
-      if (badgeTransferData.newBadgePronounsId) {
-        pronounData = {
-          connect: {
-            id: badgeTransferData.newBadgePronounsId,
-          },
-        };
-      }
+      const pronounData: PronounsRelationInput =
+        badgeTransferData.newBadgePronounsId
+          ? { connect: { id: badgeTransferData.newBadgePronounsId } }
+          : await this.pronounsRelationInput(
+              badgeTransferData.newBadgePronouns || 'Prefer Not To Say',
+              ctx,
+            );
 
       return await ctx.prisma.attendee.update({
         where: {
@@ -515,6 +502,20 @@ export class AttendeeService {
       this.logger.error(`Failed to get pronouns, ex=${ex}`);
       return Promise.reject(ex);
     }
+  }
+
+  // Relation input attaching free-text pronouns to an attendee, connecting to
+  // an existing row case-insensitively (see PronounsMatcher). The query only
+  // narrows the candidates; the matcher makes the final comparison.
+  async pronounsRelationInput(
+    pronouns: string,
+    ctx: Context,
+  ): Promise<PronounsRelationInput> {
+    const existing = await ctx.prisma.pronouns.findMany({
+      where: { pronouns: { equals: pronouns, mode: 'insensitive' } },
+      select: { id: true, pronouns: true },
+    });
+    return new PronounsMatcher(existing).relationInput(pronouns);
   }
 
   async attendeeQrCodeLookup(

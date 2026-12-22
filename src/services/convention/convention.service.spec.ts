@@ -25,6 +25,8 @@ describe('ConventionService', () => {
   beforeEach(async () => {
     mockCtx = createMockContext();
     ctx = mockCtx as unknown as Context;
+    // Empty Pronouns table unless a test says otherwise.
+    mockCtx.prisma.pronouns.findMany.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       imports: [ConventionModule],
     }).compile();
@@ -519,6 +521,9 @@ describe('ConventionService', () => {
       const syncSpy = jest
         .spyOn(service['attendeeService'], 'syncAttendee')
         .mockResolvedValue(undefined as any);
+      mockCtx.prisma.pronouns.findMany.mockResolvedValue([
+        { id: 4, pronouns: 'She/Her' },
+      ]);
 
       await expect(
         service.syncTabletopEventsAttendees(
@@ -539,10 +544,10 @@ describe('ConventionService', () => {
       expect(attendeeA.merch).toBe('product A1, product A2');
       expect(attendeeB.merch).toBe('product B1');
 
-      // Pronouns come from the TTE Pronoun custom field.
-      expect(attendeeA.pronouns.connectOrCreate.create.pronouns).toBe(
-        'she/her',
-      );
+      // Pronouns come from the TTE Pronoun custom field, connecting to an
+      // existing row case-insensitively and creating unknown ones.
+      expect(mockCtx.prisma.pronouns.findMany).toHaveBeenCalledTimes(1);
+      expect(attendeeA.pronouns).toEqual({ connect: { id: 4 } });
       expect(attendeeB.pronouns.connectOrCreate.create.pronouns).toBe(
         'they/them',
       );

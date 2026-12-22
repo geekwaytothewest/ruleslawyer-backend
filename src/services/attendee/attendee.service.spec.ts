@@ -12,6 +12,8 @@ describe('AttendeeService', () => {
   beforeEach(async () => {
     mockCtx = createMockContext();
     ctx = mockCtx as unknown as Context;
+    // Empty Pronouns table unless a test says otherwise.
+    mockCtx.prisma.pronouns.findMany.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       imports: [AttendeeModule],
     }).compile();
@@ -293,6 +295,31 @@ describe('AttendeeService', () => {
       expect(call.data.user).toEqual({ disconnect: true });
     });
 
+    it('connects free-text pronouns to an existing row case-insensitively', async () => {
+      mockCtx.prisma.attendee.update.mockResolvedValue({ id: 1 } as any);
+      mockCtx.prisma.pronouns.findMany.mockResolvedValue([
+        { id: 5, pronouns: 'They/Them' },
+      ]);
+
+      await service.transferBadge(
+        1,
+        {
+          fromBadgeNumber: '1',
+          newBadgeFirstName: 'New',
+          newBadgeLastName: 'Owner',
+          newBadgeName: 'New Owner',
+          newBadgeLegalName: 'New Owner',
+          newBadgeEmail: 'new@geekway.com',
+          newBadgePronouns: 'they/them',
+          newBadgePronounsId: null,
+        },
+        ctx,
+      );
+
+      const call = mockCtx.prisma.attendee.update.mock.calls[0][0] as any;
+      expect(call.data.pronouns).toEqual({ connect: { id: 5 } });
+    });
+
     it('connects to an existing pronoun when an id is supplied', async () => {
       mockCtx.prisma.attendee.update.mockResolvedValue({ id: 1 } as any);
 
@@ -337,6 +364,33 @@ describe('AttendeeService', () => {
       expect(call.data.pronouns.connectOrCreate.create.pronouns).toBe(
         'Prefer Not To Say',
       );
+    });
+  });
+
+  describe('pronounsRelationInput', () => {
+    it('looks pronouns up case-insensitively and connects to the match', async () => {
+      mockCtx.prisma.pronouns.findMany.mockResolvedValue([
+        { id: 2, pronouns: 'She/Her' },
+      ]);
+
+      const input = await service.pronounsRelationInput('she/her', ctx);
+
+      expect(input).toEqual({ connect: { id: 2 } });
+      expect(mockCtx.prisma.pronouns.findMany).toHaveBeenCalledWith({
+        where: { pronouns: { equals: 'she/her', mode: 'insensitive' } },
+        select: { id: true, pronouns: true },
+      });
+    });
+
+    it('creates the pronouns when no row matches', async () => {
+      const input = await service.pronounsRelationInput('xe/xem', ctx);
+
+      expect(input).toEqual({
+        connectOrCreate: {
+          where: { pronouns: 'xe/xem' },
+          create: { pronouns: 'xe/xem' },
+        },
+      });
     });
   });
 

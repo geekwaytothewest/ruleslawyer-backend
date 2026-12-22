@@ -415,16 +415,10 @@ export class LegacyController {
         badgeFirstName: firstName,
         legalName: attendee.name,
         badgeNumber: attendee.badgeNumber,
-        pronouns: {
-          connectOrCreate: {
-            create: {
-              pronouns: attendee.pronouns,
-            },
-            where: {
-              pronouns: attendee.pronouns,
-            },
-          },
-        },
+        pronouns: await this.attendeeService.pronounsRelationInput(
+          attendee.pronouns,
+          this.ctx,
+        ),
         barcode: '*' + attendee.badgeNumber.toString().padStart(6, '0') + '*',
         convention: {
           connect: {
@@ -465,16 +459,10 @@ export class LegacyController {
           badgeFirstName: firstName,
           badgeLastName: lastName ? lastName : '',
           badgeNumber: attendee.badgeNumber,
-          pronouns: {
-            connectOrCreate: {
-              create: {
-                pronouns: attendee.pronouns,
-              },
-              where: {
-                pronouns: attendee.pronouns,
-              },
-            },
-          },
+          pronouns: await this.attendeeService.pronounsRelationInput(
+            attendee.pronouns,
+            this.ctx,
+          ),
           barcode: '*' + attendee.badgeNumber.toString().padStart(6, '0') + '*',
         },
       },
