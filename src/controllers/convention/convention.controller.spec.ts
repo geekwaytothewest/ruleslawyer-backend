@@ -660,6 +660,7 @@ describe('ConventionController', () => {
 
     it('falls back to Prefer Not To Say without a pronouns id', async () => {
       mockCtx.prisma.attendee.update.mockResolvedValueOnce({ id: 1 } as any);
+      mockCtx.prisma.pronouns.findMany.mockResolvedValueOnce([]);
 
       await controller.transferBadge('3', dashboardBody);
 

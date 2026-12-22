@@ -25,6 +25,8 @@ describe('LegacyController', () => {
   beforeEach(async () => {
     mockCtx = createMockContext();
     ctx = mockCtx as unknown as Context;
+    // Empty Pronouns table unless a test says otherwise.
+    mockCtx.prisma.pronouns.findMany.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       imports: [LegacyModule],
     }).compile();
@@ -1066,6 +1068,9 @@ describe('LegacyController', () => {
       };
 
       mockCtx.prisma.attendee.create.mockResolvedValue(attendee);
+      mockCtx.prisma.pronouns.findMany.mockResolvedValue([
+        { id: 1, pronouns: 'she/her' },
+      ]);
 
       const bigResponse = await controller.addAttendee(1, {
         badgeNumber: '1',
@@ -1074,6 +1079,9 @@ describe('LegacyController', () => {
       });
 
       expect(bigResponse.id).toBe(1);
+      // Pronouns connect to the existing row despite the case difference.
+      const call = mockCtx.prisma.attendee.create.mock.calls[0][0] as any;
+      expect(call.data.pronouns).toEqual({ connect: { id: 1 } });
     });
   });
 
@@ -1103,6 +1111,9 @@ describe('LegacyController', () => {
       };
 
       mockCtx.prisma.attendee.update.mockResolvedValue(attendee);
+      mockCtx.prisma.pronouns.findMany.mockResolvedValue([
+        { id: 1, pronouns: 'she/her' },
+      ]);
 
       const bigResponse = await controller.updateAttendee('1', 1, {
         badgeNumber: '1',
@@ -1111,6 +1122,9 @@ describe('LegacyController', () => {
       });
 
       expect(bigResponse.id).toBe(1);
+      // Pronouns connect to the existing row despite the case difference.
+      const call = mockCtx.prisma.attendee.update.mock.calls[0][0] as any;
+      expect(call.data.pronouns).toEqual({ connect: { id: 1 } });
     });
   });
 
