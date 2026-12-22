@@ -78,4 +78,28 @@ describe('UserSelfGuard', () => {
 
     expect(guard.canActivate(context)).toBeFalsy();
   });
+
+  // "me" is the signed-in user; the guard swaps in their id for the handler.
+  it('allows "me" and rewrites :id to the signed-in user\'s id', () => {
+    const request = {
+      user: { user: { id: 2, superAdmin: false } },
+      params: { id: 'me' },
+    };
+    const context = createMock<ExecutionContext>({
+      getArgByIndex: () => request,
+    });
+
+    expect(guard.canActivate(context)).toBeTruthy();
+    expect(request.params.id).toBe('2');
+  });
+
+  it('refuses "me" with no signed-in user, leaving :id alone', () => {
+    const request = { user: {}, params: { id: 'me' } };
+    const context = createMock<ExecutionContext>({
+      getArgByIndex: () => request,
+    });
+
+    expect(guard.canActivate(context)).toBeFalsy();
+    expect(request.params.id).toBe('me');
+  });
 });

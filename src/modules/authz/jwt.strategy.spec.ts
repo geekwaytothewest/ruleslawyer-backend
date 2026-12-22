@@ -25,90 +25,172 @@ describe('JwtStrategy', () => {
   });
 
   describe('validate', () => {
-    it('should fail with unauthorized', async () => {
-      expect(strategy.validate({})).rejects.toThrow(UnauthorizedException);
+    const SUB = 'auth0|abc123';
+    const EMAIL = 'test@geekway.com';
+    const token = (over: Record<string, unknown> = {}) => ({
+      sub: SUB,
+      user_email: EMAIL,
+      user_name: 'Test User',
+      ...over,
+    });
+    const account = (over: Record<string, unknown> = {}) => ({
+      id: 1,
+      email: EMAIL,
+      auth0Sub: null,
+      name: 'Test User',
+      username: 'testuser',
+      superAdmin: false,
+      pronounsId: 1,
+      ...over,
     });
 
-    it('should do the needful', async () => {
-      mockCtx.prisma.user.findUnique.mockResolvedValue({
-        id: 1,
-        email: 'test@geekway.com',
-        name: 'Test User',
-        username: 'testuser',
-        superAdmin: false,
-        pronounsId: 1,
-      });
+    it('rejects a token with no sub or no email', async () => {
+      await expect(strategy.validate({})).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(
+        strategy.validate(token({ sub: undefined })),
+      ).rejects.toThrow(UnauthorizedException);
+      await expect(
+        strategy.validate(token({ user_email: undefined })),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockCtx.prisma.user.findUnique).not.toHaveBeenCalled();
+    });
 
-      const payload = await strategy.validate({
-        user_email: 'test@geekway.com',
-      });
+    it('signs in the account bound to the sub, whatever its email', async () => {
+      const user = account({ email: 'old@geekway.com' });
+      mockCtx.prisma.user.findUnique.mockResolvedValue(user);
 
-      expect(payload.user.email).toBe('test@geekway.com');
+      const payload = await strategy.validate(token());
+
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { auth0Sub: SUB },
+      });
+      expect(payload.user).toBe(user);
+      expect(mockCtx.prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(mockCtx.prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('claims an unbound account with the email, binding the sub', async () => {
+      const invited = account();
+      mockCtx.prisma.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(invited);
+      mockCtx.prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      const payload = await strategy.validate(token());
+
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenNthCalledWith(2, {
+        where: { email: EMAIL },
+      });
+      expect(mockCtx.prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 1, auth0Sub: null },
+        data: { auth0Sub: SUB },
+      });
+      expect(payload.user).toBe(invited);
+      expect(mockCtx.prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    // A first page load sends several requests at once; only one binds.
+    it('signs in when a concurrent request bound this sub first', async () => {
+      const invited = account();
+      const bound = account({ auth0Sub: SUB });
+      mockCtx.prisma.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(invited)
+        .mockResolvedValueOnce(bound);
+      mockCtx.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      const payload = await strategy.validate(token());
+
+      expect(mockCtx.prisma.user.findUnique).toHaveBeenNthCalledWith(3, {
+        where: { auth0Sub: SUB },
+      });
+      expect(payload.user).toBe(bound);
+    });
+
+    // An email match alone must not hand over an account another Auth0
+    // identity already signs in as.
+    it('refuses an email whose account is bound to a different sub', async () => {
+      mockCtx.prisma.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(account({ auth0Sub: 'google-oauth2|999' }))
+        .mockResolvedValueOnce(null);
+      mockCtx.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(strategy.validate(token())).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockCtx.prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('creates a new account bound to the sub', async () => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(null);
+      mockCtx.prisma.user.count.mockResolvedValue(1);
+      mockCtx.prisma.user.create.mockResolvedValue(
+        account({ id: 2, auth0Sub: SUB }),
+      );
+
+      const payload = await strategy.validate(token());
+
+      expect(mockCtx.prisma.user.create).toHaveBeenCalledWith({
+        data: { email: EMAIL, name: 'Test User', auth0Sub: SUB },
+      });
+      expect(payload.user.id).toBe(2);
+      expect(payload.user.superAdmin).toBeFalsy();
+      expect(mockCtx.prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('promotes the first user (empty table) to super admin', async () => {
       mockCtx.prisma.user.findUnique.mockResolvedValue(null);
       mockCtx.prisma.user.count.mockResolvedValue(0);
+      mockCtx.prisma.user.create.mockResolvedValue(account({ auth0Sub: SUB }));
+      mockCtx.prisma.user.update.mockResolvedValue(
+        account({ auth0Sub: SUB, superAdmin: true }),
+      );
 
-      mockCtx.prisma.user.create.mockResolvedValue({
-        id: 1,
-        email: 'test@geekway.com',
-        name: 'Test User',
-        username: 'testuser',
-        superAdmin: false,
-        pronounsId: 1,
+      const payload = await strategy.validate(token());
+
+      expect(mockCtx.prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { superAdmin: true },
       });
-
-      mockCtx.prisma.user.update.mockResolvedValue({
-        id: 1,
-        email: 'test@geekway.com',
-        name: 'Test User',
-        username: 'testuser',
-        superAdmin: true,
-        pronounsId: 1,
-      });
-
-      const payloadReturn = await strategy.validate({
-        user_email: 'test@geekway.com',
-      });
-
-      expect(payloadReturn.user.superAdmin).toBeTruthy();
+      expect(payload.user.superAdmin).toBeTruthy();
     });
 
-    it('does not promote a new user when the table is not empty', async () => {
+    it('signs in when a concurrent request created the account first', async () => {
+      const created = account({ id: 3, auth0Sub: SUB });
+      mockCtx.prisma.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(created);
+      mockCtx.prisma.user.count.mockResolvedValue(1);
+      mockCtx.prisma.user.create.mockRejectedValue(new Error('P2002'));
+
+      const payload = await strategy.validate(token());
+
+      expect(payload.user).toBe(created);
+    });
+
+    it('rethrows a failed create when nothing holds the sub', async () => {
       mockCtx.prisma.user.findUnique.mockResolvedValue(null);
       mockCtx.prisma.user.count.mockResolvedValue(1);
-      mockCtx.prisma.user.create.mockResolvedValue({
-        id: 2,
-        email: 'test@geekway.com',
-        name: 'Test User',
-        username: 'testuser',
-        superAdmin: false,
-        pronounsId: 1,
-      });
+      mockCtx.prisma.user.create.mockRejectedValue(new Error('db down'));
 
-      const payload = await strategy.validate({
-        user_email: 'test@geekway.com',
-      });
-
-      expect(payload.user.email).toBe('test@geekway.com');
-      expect(payload.user.superAdmin).toBeFalsy();
-      expect(mockCtx.prisma.user.update).not.toHaveBeenCalled();
+      await expect(strategy.validate(token())).rejects.toThrow('db down');
     });
 
     // Guards treat m2mClientId as "app client"; a person's token must not be
     // able to claim it.
     it('drops an m2mClientId claim from a user token', async () => {
-      mockCtx.prisma.user.findUnique.mockResolvedValue({
-        id: 1,
-        email: 'test@geekway.com',
-        superAdmin: false,
-      } as any);
+      mockCtx.prisma.user.findUnique.mockResolvedValue(
+        account({ auth0Sub: SUB }),
+      );
 
-      const payload = await strategy.validate({
-        user_email: 'test@geekway.com',
-        m2mClientId: 'client-a',
-      });
+      const payload = await strategy.validate(
+        token({ m2mClientId: 'client-a' }),
+      );
 
       expect(payload.m2mClientId).toBeUndefined();
     });

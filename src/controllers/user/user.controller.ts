@@ -89,7 +89,7 @@ export class UserController {
   @UseGuards(JwtAuthGuard, UserGuard)
   @ApiOkResponse({ type: UserEntity })
   @Get(':id')
-  async getUserById(@Param('id') id: string): Promise<UserModel | null> {
+  async getUserById(@Param('id') id: string): Promise<UserEntity> {
     let user: UserModel | null;
 
     if (!isNaN(Number(id))) {
@@ -360,7 +360,8 @@ export class UserController {
     );
   }
 
-  // The user named by :id, a numeric id or an email.
+  // The user named by :id, a numeric id or an email. UserGuard has already
+  // turned "me" into the signed-in user's id.
   private async findUser(id: string): Promise<UserModel> {
     const user = await this.userService.user(
       isNaN(Number(id)) ? { email: String(id) } : { id: Number(id) },

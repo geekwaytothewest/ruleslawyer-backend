@@ -19,6 +19,12 @@ datasource db {
 model User {
   id                          Int                           @id @default(autoincrement())
   email                       String                        @unique
+  /// The Auth0 user id (the access token's `sub`) this account signs in as.
+  /// Null until its first sign-in: accounts created by email, for an invite or
+  /// a badge, are claimed by the first verified sign-in with that email, and
+  /// after that only this sub reaches it. Omitted from every query result by
+  /// PrismaService.
+  auth0Sub                    String?                       @unique
   name                        String?
   username                    String?                       @unique
   /// Platform-wide administrator, bypassing scoped permission checks.

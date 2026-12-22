@@ -41,13 +41,31 @@ and `AUTH0_AUDIENCE`.
 
 ### Token → User resolution
 
-In `validate()`, the strategy reads `user_email` from the token payload (a
-missing email is rejected with `UnauthorizedException`) and then:
+A user's account is identified by the token's `sub`, the Auth0 user id, which
+is stored as `User.auth0Sub`. In `validate()`, a token missing `sub` or
+`user_email` is rejected with `UnauthorizedException`. Otherwise the strategy:
 
-1. Looks up the `User` by email.
-2. If no user exists, it **creates one** using `user_email` / `user_name` from
-   the token. This means any successfully authenticated Auth0 identity is
-   auto-provisioned a local account on first request.
+1. Looks up the `User` by `auth0Sub`. If one is found, that's the account,
+   whatever email it has on file.
+2. If none is found, this is the sub's first sign-in, and the strategy looks up
+   the `User` by `user_email`:
+   - **Unbound** (`auth0Sub` is null): the account was created by email before
+     anyone signed in as it, for example an org or convention admin adding a
+     user, or it predates sub binding. The sign-in **claims** it: the sub is
+     bound with `UserService.bindAuth0Sub`, which only sets it while it is
+     still null.
+   - **Bound to a different sub**: rejected with `UnauthorizedException`. An
+     email match never hands over an account another Auth0 identity already
+     signs in as, so an address that changes hands doesn't bring the account
+     along. The same person signing in through a second connection (Google
+     and password, say) gets a different sub and is refused too, unless the
+     two are linked in Auth0.
+   - **No account**: it **creates one** using `user_email` / `user_name` and
+     the sub. This means any successfully authenticated Auth0 identity is
+     auto-provisioned a local account on first request.
+
+   A first page load sends several requests at once. Only one of them can bind
+   or create the account; the others find it by sub on a second lookup.
 3. **Bootstrap super admin:** if the users table was empty immediately before
    this user was created (i.e. they are the very first user in the system), they
    are promoted to `superAdmin`. Emptiness is determined by counting existing
@@ -80,8 +98,8 @@ request decides which one the client sees:
 - **401 Unauthorized — authentication failed.** Raised by `JwtAuthGuard` /
   `JwtStrategy`, i.e. the request never established *who* the caller is. Causes:
   a missing or malformed `Authorization` header, a bad signature, the wrong
-  `audience`/`issuer`, an expired token, or a token whose payload has no
-  `user_email`. Under the hood Passport's `AuthGuard` throws
+  `audience`/`issuer`, an expired token, a token whose payload has no `sub` or
+  no `user_email`, or an email whose account is bound to a different `sub`. Under the hood Passport's `AuthGuard` throws
   `UnauthorizedException`. Because `JwtAuthGuard` is listed first on every
   protected route, an unauthenticated request fails here and never reaches the
   authorization guards.
@@ -167,7 +185,7 @@ fallbacks like `conId`, `orgId`, `colId`, `copyId`, or the request body).
 |-------|------|-------------|
 | `JwtAuthGuard` | [auth/auth.guard.ts](src/guards/auth/auth.guard.ts) | Valid JWT (or `OPTIONS` preflight). |
 | `SuperAdminGuard` | [superAdmin/superAdmin.guard.ts](src/guards/superAdmin/superAdmin.guard.ts) | `user.superAdmin` is true. Used to gate global operations (e.g. creating a convention). |
-| `UserGuard` | [user/user.guard.ts](src/guards/user/user.guard.ts) | The route's `:id` matches the caller's own email or id, **or** caller is super admin. |
+| `UserGuard` | [user/user.guard.ts](src/guards/user/user.guard.ts) | The route's `:id` matches the caller's own email or id, or is `me`, **or** caller is super admin. For `me`, the guard rewrites `:id` to the caller's numeric id before the handler runs ([self-user-param.ts](src/guards/user/self-user-param.ts)). |
 | `UserSelfGuard` | [user/user-self.guard.ts](src/guards/user/user-self.guard.ts) | Same as `UserGuard` but **without** the super-admin bypass — strictly self. |
 
 ### Organization guards

@@ -4,6 +4,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
+import { User } from '@prisma/client';
 import { UserService } from '../../services/user/user.service';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { Context } from '../../services/prisma/context';
@@ -87,50 +88,94 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'gwJwt') {
     // may set it, never a claim on a user's token.
     delete payload.m2mClientId;
 
-    if (!payload.user_email) {
+    // The Auth0 user id (sub) identifies the account. The email, which the
+    // Add User Claims Action only sends once verified, is used just once: to
+    // claim an account that was created by email before its first sign-in.
+    const sub = payload.sub;
+    if (typeof sub !== 'string' || !sub || !payload.user_email) {
       throw new UnauthorizedException();
     }
 
-    let user = await this.userService.user(
-      {
-        email: payload.user_email,
-      },
+    payload.user =
+      (await this.userService.user({ auth0Sub: sub }, this.ctx)) ??
+      (await this.claimOrCreateUser(sub, payload));
+
+    return payload;
+  }
+
+  /**
+   * The first sign-in as this sub. It claims an unclaimed account that already
+   * has the token's email, such as one an admin added by email. An account
+   * bound to a different sub is refused, not handed over on an email match,
+   * so an address that changes hands doesn't bring the account along. With no
+   * account for the email, it creates one.
+   */
+  private async claimOrCreateUser(sub: string, payload: any): Promise<User> {
+    const existing = await this.userService.user(
+      { email: payload.user_email },
       this.ctx,
     );
 
-    if (!user) {
-      // Bootstrap: the very first user to sign in becomes super admin. Check
-      // for an empty table rather than `id === 1` — autoincrement ids can skip 1
-      // after rolled-back inserts, deletes, or a restore, which would otherwise
-      // leave the system with no super admin (or unable to ever re-bootstrap).
-      const isFirstUser = (await this.userService.getUserCount(this.ctx)) === 0;
+    if (existing) {
+      if (await this.userService.bindAuth0Sub(existing.id, sub, this.ctx)) {
+        return existing;
+      }
 
+      // Already bound: either to this sub, by a concurrent request (a first
+      // page load sends several), or to another identity.
+      const bound = await this.userService.user({ auth0Sub: sub }, this.ctx);
+      if (bound) {
+        return bound;
+      }
+
+      this.logger.warn(
+        `Rejected sign-in: user=${existing.id} is bound to a different Auth0 identity`,
+      );
+      throw new UnauthorizedException(
+        'This email is linked to a different sign-in. Sign in the way you did before.',
+      );
+    }
+
+    // Bootstrap: the very first user to sign in becomes super admin. Check
+    // for an empty table rather than `id === 1` — autoincrement ids can skip 1
+    // after rolled-back inserts, deletes, or a restore, which would otherwise
+    // leave the system with no super admin (or unable to ever re-bootstrap).
+    const isFirstUser = (await this.userService.getUserCount(this.ctx)) === 0;
+
+    let user: User;
+    try {
       user = await this.userService.createUser(
         {
           email: payload.user_email,
           name: payload.user_name,
+          auth0Sub: sub,
         },
         this.ctx,
       );
-
-      if (isFirstUser) {
-        user = await this.userService.updateUser(
-          {
-            where: {
-              id: user.id,
-            },
-            data: {
-              superAdmin: true,
-            },
-          },
-          this.ctx,
-        );
+    } catch (ex) {
+      // A concurrent request for the same new identity created it first.
+      const bound = await this.userService.user({ auth0Sub: sub }, this.ctx);
+      if (!bound) {
+        throw ex;
       }
+      return bound;
     }
 
-    payload.user = user;
+    if (isFirstUser) {
+      user = await this.userService.updateUser(
+        {
+          where: {
+            id: user.id,
+          },
+          data: {
+            superAdmin: true,
+          },
+        },
+        this.ctx,
+      );
+    }
 
-    return payload;
+    return user;
   }
 
   /**
