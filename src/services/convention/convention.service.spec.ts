@@ -80,6 +80,28 @@ describe('ConventionService', () => {
 
       expect(con.id).toBe(1);
     });
+
+    it('saves start and end times with zero seconds', async () => {
+      mockCtx.prisma.convention.create.mockResolvedValueOnce({ id: 1 } as any);
+
+      await service.createConvention(
+        {
+          organization: { connect: { id: 1 } },
+          name: 'Geekway to the Testing',
+          type: { connect: { id: 1 } },
+          startDate: '2027-06-03T14:30:47.123Z',
+          endDate: '2027-06-06T18:00:12.456Z',
+        },
+        ctx,
+      );
+
+      expect(mockCtx.prisma.convention.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          startDate: new Date('2027-06-03T14:30:00.000Z'),
+          endDate: new Date('2027-06-06T18:00:00.000Z'),
+        }),
+      });
+    });
   });
 
   describe('convention', () => {
@@ -1034,6 +1056,27 @@ describe('ConventionService', () => {
       expect(mockCtx.prisma.convention.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { name: 'New' },
+      });
+    });
+
+    it('saves start and end times with zero seconds', async () => {
+      mockCtx.prisma.convention.update.mockResolvedValue({ id: 1 } as any);
+
+      await service.updateConvention(
+        1,
+        {
+          startDate: '2027-06-03T14:30:47.123Z',
+          endDate: '2027-06-06T18:00:12.456Z',
+        },
+        ctx,
+      );
+
+      expect(mockCtx.prisma.convention.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: {
+          startDate: new Date('2027-06-03T14:30:00.000Z'),
+          endDate: new Date('2027-06-06T18:00:00.000Z'),
+        },
       });
     });
   });

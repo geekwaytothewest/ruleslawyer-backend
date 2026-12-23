@@ -16,6 +16,7 @@ import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { parse } from 'csv-parse';
 import { generateRegistrationCode } from '../../utils/registration-code';
 import { PronounsMatcher } from '../../utils/pronouns';
+import { withMinuteStartEnd } from '../../utils/minute-date';
 
 // Convention type fields safe to embed in convention responses: every scalar
 // except the logo/logoSquare Bytes blobs, which would bloat every list payload.
@@ -48,7 +49,7 @@ export class ConventionService {
   ): Promise<Convention> {
     try {
       const con = await ctx.prisma.convention.create({
-        data,
+        data: withMinuteStartEnd(data),
       });
 
       return con;
@@ -164,7 +165,7 @@ export class ConventionService {
         where: {
           id: id,
         },
-        data: conventionUpdateInput,
+        data: withMinuteStartEnd(conventionUpdateInput),
       });
     } catch (ex) {
       return Promise.reject(ex);
