@@ -70,6 +70,33 @@ describe('AttendeeService', () => {
 
       expect(attendee.id).toBe(1);
     });
+
+    const createInput: Prisma.AttendeeCreateInput = {
+      badgeName: 'asdf',
+      badgeFirstName: 'asdf',
+      badgeLastName: 'asdf',
+      legalName: 'asdf',
+      badgeNumber: '1',
+      barcode: '*000001*',
+      convention: { connect: { id: 1 } },
+    };
+
+    it('generates a registration code', async () => {
+      await service.createAttendee(createInput, ctx);
+
+      const { data } = mockCtx.prisma.attendee.create.mock.calls[0][0];
+      expect(data.registrationCode).toMatch(/^[A-Z0-9]{12}$/);
+    });
+
+    it('generates a different registration code for each attendee', async () => {
+      await service.createAttendee(createInput, ctx);
+      await service.createAttendee(createInput, ctx);
+
+      const [first, second] = mockCtx.prisma.attendee.create.mock.calls.map(
+        ([args]) => args.data.registrationCode,
+      );
+      expect(first).not.toBe(second);
+    });
   });
 
   describe('attendee', () => {
