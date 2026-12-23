@@ -8,6 +8,7 @@ import {
   loggableError,
 } from '../../utils/attendee-log';
 import { PronounsMatcher, PronounsRelationInput } from '../../utils/pronouns';
+import { generateRegistrationCode } from '../../utils/registration-code';
 
 // Player search limits (see searchPlayers).
 export const PLAYER_SEARCH_MIN_LENGTH = 3;
@@ -25,7 +26,13 @@ export class AttendeeService {
   async createAttendee(data: Prisma.AttendeeCreateInput, ctx: Context) {
     try {
       this.logger.log(`Creating attendee with ${attendeeLogIds(data)}`);
-      return await ctx.prisma.attendee.create({ data });
+      // Every new attendee gets a freshly generated registration code.
+      return await ctx.prisma.attendee.create({
+        data: {
+          ...data,
+          registrationCode: generateRegistrationCode(),
+        },
+      });
     } catch (ex) {
       this.logger.error(
         `Failed to create attendee with ${attendeeLogIds(data)}, ex=${loggableError(ex)}`,

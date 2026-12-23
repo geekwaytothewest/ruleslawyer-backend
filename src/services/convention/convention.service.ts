@@ -267,7 +267,6 @@ export class ConventionService {
                 badgeFirstName: b[0],
                 badgeLastName: b[1],
                 legalName: b[0] + ' ' + b[1],
-                registrationCode: generateRegistrationCode(),
                 badgeNumber: badgeNumber,
                 barcode: '*' + badgeNumber + '*',
                 tteBadgeNumber: null,
