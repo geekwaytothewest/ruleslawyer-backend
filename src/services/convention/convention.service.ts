@@ -515,6 +515,8 @@ export class ConventionService {
         attendees.map((a) => {
           return {
             'Badge Name': a.badgeName,
+            'Badge First Name': a.badgeFirstName,
+            'Badge Last Name': a.badgeLastName,
             'Badge Type': a.badgeType?.name,
             'Badge Number': a.badgeNumber,
             Barcode: a.barcode,
