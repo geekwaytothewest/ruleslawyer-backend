@@ -920,6 +920,8 @@ describe('ConventionService', () => {
       mockCtx.prisma.attendee.findMany.mockResolvedValue([
         {
           badgeName: '=HYPERLINK("http://evil","click")',
+          badgeFirstName: '-first',
+          badgeLastName: '=last',
           badgeType: { name: 'Attendee' },
           badgeNumber: '1',
           barcode: '*000001*',
@@ -937,7 +939,7 @@ describe('ConventionService', () => {
       const row = Buffer.concat(chunks).toString().trim().split('\n')[1];
 
       expect(row).toBe(
-        `"'=HYPERLINK(""http://evil"",""click"")",Attendee,1,*000001*,'@pronoun,'+shirt,code,https://library.geekway.com/qr/code`,
+        `"'=HYPERLINK(""http://evil"",""click"")",'-first,'=last,Attendee,1,*000001*,'@pronoun,'+shirt,code,https://library.geekway.com/qr/code`,
       );
     });
 
@@ -973,7 +975,7 @@ describe('ConventionService', () => {
         .trim()
         .split('\n')
         .slice(1)
-        .map((line) => line.split(',')[4]);
+        .map((line) => line.split(',')[6]);
 
       expect(pronounCells).toEqual(['She/Her', '', '']);
     });
@@ -988,9 +990,9 @@ describe('ConventionService', () => {
           tteBadgeNumber: 1,
           tteBadgeId: 'xxx',
           pronounsId: 1,
-          badgeName: 'asdf',
-          badgeFirstName: 'asdf',
-          badgeLastName: 'asdf',
+          badgeName: 'Ada Lovelace',
+          badgeFirstName: 'Ada',
+          badgeLastName: 'Lovelace',
           legalName: 'asdf',
           userId: null,
           badgeTypeId: 1,
@@ -1034,9 +1036,10 @@ describe('ConventionService', () => {
       const lines = Buffer.concat(chunks).toString().trim().split('\n');
 
       expect(lines[0]).toBe(
-        'Badge Name,Badge Type,Badge Number,Barcode,Pronouns,Merch,RegistrationCode,QRCodeURL',
+        'Badge Name,Badge First Name,Badge Last Name,Badge Type,Badge Number,Barcode,Pronouns,Merch,RegistrationCode,QRCodeURL',
       );
       expect(lines).toHaveLength(3);
+      expect(lines[1]).toMatch(/^Ada Lovelace,Ada,Lovelace,/);
       expect(lines[1]).toMatch(
         /,fakecode,https:\/\/library\.geekway\.com\/qr\/fakecode$/,
       );
