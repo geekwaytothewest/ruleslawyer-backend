@@ -724,12 +724,16 @@ describe('AttendeeService', () => {
   });
   describe('attendeeQrCodeLookup', () => {
     it('finds the attendee matching QR code, badge name, and badge number', async () => {
-      const attendee = { id: 7, registrationCode: 'ABC123' } as any;
+      const attendee = {
+        id: 7,
+        registrationCode: 'ABC123',
+        badgeName: 'Ada Lovelace ',
+      } as any;
       mockCtx.prisma.attendee.findFirst.mockResolvedValue(attendee);
 
       const result = await service.attendeeQrCodeLookup(
         'ABC123',
-        'Ada Lovelace',
+        'ada lovelace',
         '42',
         ctx,
       );
@@ -738,10 +742,20 @@ describe('AttendeeService', () => {
       expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith({
         where: {
           registrationCode: 'ABC123',
-          badgeName: 'Ada Lovelace',
           badgeNumber: '42',
         },
       });
+    });
+
+    it('returns null when the code and number match but the name does not', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue({
+        id: 7,
+        badgeName: 'Ada Lovelace',
+      } as any);
+
+      await expect(
+        service.attendeeQrCodeLookup('ABC123', 'Grace Hopper', '42', ctx),
+      ).resolves.toBeNull();
     });
 
     it('returns null (rather than throwing) when nothing matches', async () => {

@@ -20,7 +20,8 @@ export class ConnectBadgeDto {
   qrCode: string;
 
   @ApiProperty({
-    description: 'Name as printed on the badge (exact match)',
+    description:
+      'Name as printed on the badge (case and extra spaces are ignored)',
     example: 'Ada Lovelace',
   })
   @Trim()
@@ -28,7 +29,10 @@ export class ConnectBadgeDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ description: 'Badge number', example: '42' })
+  @ApiProperty({
+    description: 'Full badge number, as stored',
+    example: '2610042',
+  })
   @Trim()
   @IsString()
   @IsNotEmpty()

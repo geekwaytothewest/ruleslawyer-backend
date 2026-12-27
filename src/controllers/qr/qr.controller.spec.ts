@@ -17,7 +17,12 @@ describe('QrController', () => {
 
   const body = { qrCode: 'ABC123', name: 'Ada Lovelace', badgeNumber: '42' };
   const req = { user: { user: { id: 9, email: 'ada@geekway.com' } } };
-  const unclaimedBadge = { id: 5, conventionId: 2, userId: null } as any;
+  const unclaimedBadge = {
+    id: 5,
+    conventionId: 2,
+    userId: null,
+    badgeName: 'Ada Lovelace',
+  } as any;
 
   beforeEach(async () => {
     mockCtx = createMockContext();
@@ -67,7 +72,6 @@ describe('QrController', () => {
       expect(mockCtx.prisma.attendee.findFirst).toHaveBeenNthCalledWith(1, {
         where: {
           registrationCode: 'ABC123',
-          badgeName: 'Ada Lovelace',
           badgeNumber: '42',
         },
       });

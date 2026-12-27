@@ -7,6 +7,7 @@ import {
   changedFields,
   loggableError,
 } from '../../utils/attendee-log';
+import { badgeNamesMatch } from '../../utils/badge-name';
 import { PronounsMatcher, PronounsRelationInput } from '../../utils/pronouns';
 import { generateRegistrationCode } from '../../utils/registration-code';
 
@@ -525,19 +526,23 @@ export class AttendeeService {
     return new PronounsMatcher(existing).relationInput(pronouns);
   }
 
+  // The code and badge number must match exactly; the name is compared
+  // leniently because people type it by hand (see badgeNamesMatch).
   async attendeeQrCodeLookup(
     qrCode: string,
     badgeName: string,
     badgeNumber: string,
     ctx: Context,
   ) {
-    return await ctx.prisma.attendee.findFirst({
+    const attendee = await ctx.prisma.attendee.findFirst({
       where: {
         registrationCode: qrCode,
-        badgeName: badgeName,
         badgeNumber: badgeNumber,
       },
     });
+    return attendee && badgeNamesMatch(attendee.badgeName, badgeName)
+      ? attendee
+      : null;
   }
 
   // A user's badges with the convention each is for (name only: the convention's
