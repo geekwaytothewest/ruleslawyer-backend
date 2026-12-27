@@ -44,14 +44,18 @@ import { CheckOutService } from '../../services/check-out/check-out.service';
 // convention, and only once it is checked in. A checkout outside Play & Win
 // when it was made is created submitted with no players: it has no play to
 // enter or edit, even if its collection has joined Play & Win since.
-function assertPlayEnterable(checkOut: PlayEntryCheckOutEntity) {
+// allowCheckedOut skips the check-in rule, for filling out a play early.
+function assertPlayEnterable(
+  checkOut: PlayEntryCheckOutEntity,
+  { allowCheckedOut = false } = {},
+) {
   if (!checkOut.copy?.collection.allowWinning) {
     throw new ConflictException('not a play and win game');
   }
   if (!checkOut.attendee.convention.playAndWinOpen) {
     throw new ConflictException('play and win closed');
   }
-  if (!checkOut.checkIn) {
+  if (!allowCheckedOut && !checkOut.checkIn) {
     throw new ConflictException('not checked in');
   }
   if (checkOut.submitted && !checkOut.players.length) {
@@ -224,7 +228,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take players: not a Play & Win game, Play & Win is closed at its convention, or not checked in.',
+      'The checkout cannot take players: not a Play & Win game, or Play & Win is closed at its convention.',
   })
   @Get(':id/play/:checkOutId/attendees')
   async searchPlayers(
@@ -235,8 +239,9 @@ export class UserController {
     const user = await this.findUser(id);
     const checkOut = await this.findPlayEntry(user.id, checkOutId);
     // Searching is only for entering or editing a play, so a checkout that
-    // can't take players doesn't open its convention's attendee list.
-    assertPlayEnterable(checkOut);
+    // can't take players doesn't open its convention's attendee list. One still
+    // out can: its play may be filled out before check-in, just not submitted.
+    assertPlayEnterable(checkOut, { allowCheckedOut: true });
 
     return this.attendeeService.searchPlayers(
       checkOut.attendee.conventionId,
@@ -258,7 +263,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take a play: not a Play & Win game, not checked in, or already submitted.',
+      'The checkout cannot take players: not a Play & Win game, or Play & Win is closed at its convention.',
   })
   @Get(':id/play/:checkOutId/previous-players')
   async previousPlayers(
@@ -267,8 +272,9 @@ export class UserController {
   ): Promise<PlayerSearchAttendeeEntity[]> {
     const user = await this.findUser(id);
     const checkOut = await this.findPlayEntry(user.id, checkOutId);
-    // Like searching, this is only for entering a play.
-    assertPlayEnterable(checkOut);
+    // Like searching, this is only for entering a play, which can be filled
+    // out before check-in.
+    assertPlayEnterable(checkOut, { allowCheckedOut: true });
 
     return this.attendeeService.previousPlayers(
       checkOut.attendee.conventionId,

@@ -393,7 +393,6 @@ describe('UserController', () => {
             },
           },
         ],
-        ['not checked in', { checkIn: null }],
         // Made outside Play & Win, so created submitted with no players.
         ['submitted with no play', { submitted: true }],
       ])(
@@ -407,6 +406,18 @@ describe('UserController', () => {
           expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
         },
       );
+
+      it('searches while the game is still out, to fill out its play early', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(
+          entry({ checkIn: null }),
+        );
+        mockCtx.prisma.attendee.findMany.mockResolvedValue([]);
+
+        await expect(controller.searchPlayers('9', 1, 'gra')).resolves.toEqual({
+          attendees: [],
+          tooBroad: false,
+        });
+      });
 
       it('searches for a play already entered, to edit it', async () => {
         mockCtx.prisma.checkOut.findFirst.mockResolvedValue(entered());
@@ -456,7 +467,6 @@ describe('UserController', () => {
           'not a Play & Win game',
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
-        ['not checked in', { checkIn: null }],
         ['already submitted', { submitted: true }],
       ])(
         'refuses when the checkout cannot take a play (%s)',
@@ -469,6 +479,15 @@ describe('UserController', () => {
           expect(mockCtx.prisma.attendee.findMany).not.toHaveBeenCalled();
         },
       );
+
+      it('lists them while the game is still out, to fill out its play early', async () => {
+        mockCtx.prisma.checkOut.findFirst.mockResolvedValue(
+          entry({ checkIn: null }),
+        );
+        mockCtx.prisma.attendee.findMany.mockResolvedValue([]);
+
+        await expect(controller.previousPlayers('9', 1)).resolves.toEqual([]);
+      });
 
       it("throws NotFound for someone else's checkout", async () => {
         mockCtx.prisma.checkOut.findFirst.mockResolvedValue(null);
