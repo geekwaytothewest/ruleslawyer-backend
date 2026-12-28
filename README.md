@@ -119,18 +119,48 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full process, prerequisites, and the 
 
 ## Post Deployment Setup
 
-Post-deployment setup can be accomplished either through Bruno/Swagger or the Prisma seed file.
+Set up a real deployment through Bruno or Swagger. For local development, you can fill the database with example data instead.
 
-**Using Bruno or Swagger:**
+### Real deployments: Bruno or Swagger
 
 1. Authenticate with Auth0.
 2. Run the **Get Status** route. The system will detect the first user login and assign them Super Admin permissions.
 3. Run the **Create Organization** route.
 4. Run the **Create Convention Type** route for at least one convention type.
 
-**Using the Prisma seed:**
+### Local development: example data
 
-Refer to [`prisma/example-seed.ts`](prisma/example-seed.ts).
+> [!WARNING]
+> Never run the example seed against production. It adds about 19,000 fake attendees and two super admin accounts, and there is no script to remove them.
+
+[`prisma/example-seed.ts`](prisma/example-seed.ts) creates:
+
+- Four made-up organizations, each with a small convention (300–500 attendees) and a large one (3,000–5,000 attendees), each with its own convention type.
+- One game collection per organization, linked to both of its conventions. Each has one copy of 500 games picked from the BoardGameGeek top 2000.
+- Attendees with generated names, pronouns, `@example.com` emails, badge numbers, barcodes, and registration codes.
+- Two super admin users: the owner of all four organizations (`admin@example.com` by default) and `coadmin@example.com`.
+
+It does not create checkouts, plays, or prize winners.
+
+With the backend container running, and once it has finished compiling:
+
+```bash
+docker exec -e SEED_ADMIN_EMAIL=you@example.com ruleslawyer-backend node dist/prisma/example-seed.js
+```
+
+Set `SEED_ADMIN_EMAIL` to the email you sign in to Auth0 with. If that account doesn't exist yet, it is created as a super admin, and you claim it the first time you sign in. This matters on an empty database: the first person to sign in only becomes super admin automatically if there are no users, and the seed creates some. If the account already exists, it becomes the owner of the new organizations but its super admin setting is not changed.
+
+The data comes from fixed random seeds, so everyone gets the same names and games (registration codes are random). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`.
+
+To change the data, edit these files:
+
+| File | Contains |
+| ---- | -------- |
+| [`prisma/example-seed.ts`](prisma/example-seed.ts) | Organizations, conventions, attendee ranges, pronouns, and games per collection |
+| [`prisma/example-data/names.ts`](prisma/example-data/names.ts) | First and last names for attendees |
+| [`prisma/example-data/bgg-top-games.ts`](prisma/example-data/bgg-top-games.ts) | Snapshot of the BoardGameGeek top 2000, so the seed needs no network access |
+
+The example seed never runs on its own. [`prisma/seed.ts`](prisma/seed.ts) is a separate file that runs every time the backend container starts, and it is currently empty.
 
 ## Documentation
 
