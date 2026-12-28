@@ -62,6 +62,8 @@ interface ExampleConvention {
 interface ExampleOrganization {
   name: string;
   collectionName: string;
+  /** Whether the organization can sync its games with BoardGameGeek. */
+  enableBggSupport: boolean;
   conventions: ExampleConvention[];
 }
 
@@ -69,6 +71,7 @@ const ORGANIZATIONS: ExampleOrganization[] = [
   {
     name: 'Meeple Meridian',
     collectionName: 'Meridian Game Library',
+    enableBggSupport: true,
     conventions: [
       {
         size: 'small',
@@ -91,6 +94,7 @@ const ORGANIZATIONS: ExampleOrganization[] = [
   {
     name: 'Dicehaven',
     collectionName: 'The Haven Vault',
+    enableBggSupport: true,
     conventions: [
       {
         size: 'small',
@@ -113,6 +117,7 @@ const ORGANIZATIONS: ExampleOrganization[] = [
   {
     name: 'Cardboard Cascade',
     collectionName: 'Cascade Lending Library',
+    enableBggSupport: false,
     conventions: [
       {
         size: 'small',
@@ -135,6 +140,7 @@ const ORGANIZATIONS: ExampleOrganization[] = [
   {
     name: 'Turn Order Expo',
     collectionName: 'First Player Library',
+    enableBggSupport: false,
     conventions: [
       {
         size: 'small',
@@ -400,6 +406,7 @@ async function main() {
       create: {
         name: example.name,
         ownerId: admin.id,
+        enableBggSupport: example.enableBggSupport,
         users: {
           create: {
             userId: coAdmin.id,

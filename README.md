@@ -137,6 +137,7 @@ Set up a real deployment through Bruno or Swagger. For local development, you ca
 
 - Four made-up organizations, each with a small convention (300–500 attendees) and a large one (3,000–5,000 attendees), each with its own convention type.
 - One game collection per organization, linked to both of its conventions. Each has one copy of 500 games picked from the BoardGameGeek top 2000.
+- BoardGameGeek sync turned on for Meeple Meridian and Dicehaven, and off for the other two, so you can try both. Syncing also needs `BOARDGAMEGEEK_API_TOKEN` to be set; see [BOARDGAMEGEEK.md](Documentation/BOARDGAMEGEEK.md).
 - Attendees with generated names, pronouns, `@example.com` emails, badge numbers, barcodes, and registration codes.
 - Two super admin users: the owner of all four organizations (`admin@example.com` by default) and `coadmin@example.com`.
 
