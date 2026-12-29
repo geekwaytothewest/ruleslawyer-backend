@@ -5,6 +5,7 @@ import { MockContext, createMockContext } from '../../services/prisma/context';
 import { ConventionReadGuard } from './convention-read.guard';
 import { ConventionWriteGuard } from './convention-write.guard';
 import { ConventionAdminGuard } from './convention-admin.guard';
+import { ConventionKioskGuard } from './convention-kiosk.guard';
 import { ConventionModule } from '../../modules/convention/convention.module';
 
 const baseCon = {
@@ -682,5 +683,91 @@ describe('ConventionAdminGuard', () => {
     expect(mockCtx.prisma.convention.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 1 } }),
     );
+  });
+});
+
+describe('ConventionKioskGuard', () => {
+  let guard: ConventionKioskGuard;
+  let mockCtx: MockContext;
+
+  beforeEach(async () => {
+    mockCtx = createMockContext();
+    const module: TestingModule = await Test.createTestingModule({
+      imports: [ConventionModule],
+    }).compile();
+
+    guard = module.get<ConventionKioskGuard>(ConventionKioskGuard);
+    guard.ctx = mockCtx;
+  });
+
+  const check = (
+    conUsers: any[],
+    org: any = { ownerId: 99, users: [] },
+    params: any = { id: '1' },
+  ) => {
+    mockCtx.prisma.convention.findUnique.mockResolvedValue({
+      ...baseCon,
+      users: conUsers,
+    });
+    mockCtx.prisma.organization.findUnique.mockResolvedValue(org);
+    return guard.canActivate(
+      contextFor({ user: { user: { id: 2, superAdmin: false } }, params }),
+    );
+  };
+
+  it('rejects a request with no user', async () => {
+    expect(await guard.canActivate(contextFor({ params: { id: 1 } }))).toBe(
+      false,
+    );
+  });
+
+  it('allows a superAdmin', async () => {
+    const context = contextFor({
+      user: { user: { id: 2, superAdmin: true } },
+      params: { id: 1 },
+    });
+    expect(await guard.canActivate(context)).toBe(true);
+  });
+
+  it('rejects a request with no convention id', async () => {
+    expect(await check([{ userId: 2, kiosk: true }], undefined, {})).toBe(
+      false,
+    );
+  });
+
+  it('rejects an unknown convention', async () => {
+    mockCtx.prisma.convention.findUnique.mockResolvedValue(null);
+    const context = contextFor({
+      user: { user: { id: 2, superAdmin: false } },
+      params: { id: 1 },
+    });
+    expect(await guard.canActivate(context)).toBe(false);
+  });
+
+  it.each(['kiosk', 'admin'])('allows a convention %s', async (role) => {
+    expect(await check([{ userId: 2, [role]: true }])).toBe(true);
+  });
+
+  it.each(['kiosk', 'admin'])('allows an organization %s', async (role) => {
+    expect(
+      await check([], { ownerId: 99, users: [{ userId: 2, [role]: true }] }),
+    ).toBe(true);
+  });
+
+  it('allows the organization owner', async () => {
+    expect(await check([], { ownerId: 2, users: [] })).toBe(true);
+  });
+
+  it.each(['attendee', 'librarian', 'geekGuide', 'readOnly'])(
+    'rejects the %s role',
+    async (role) => {
+      const users = [{ userId: 2, [role]: true }];
+      expect(await check(users, { ownerId: 99, users })).toBe(false);
+    },
+  );
+
+  it("ignores another user's kiosk role", async () => {
+    const users = [{ userId: 3, kiosk: true }];
+    expect(await check(users, { ownerId: 99, users })).toBe(false);
   });
 });

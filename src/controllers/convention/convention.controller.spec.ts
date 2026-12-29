@@ -1,4 +1,5 @@
 import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
+import { ConventionKioskGuard } from '../../guards/convention/convention-kiosk.guard';
 import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConventionController } from './convention.controller';
@@ -20,6 +21,7 @@ import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
+import { CheckInAttendeeDto } from './dto/check-in-attendee.dto';
 import { SetPrizeEligibilityDto } from './dto/set-prize-eligibility.dto';
 import { createMock } from '@golevelup/ts-jest';
 import fastify = require('fastify');
@@ -722,6 +724,99 @@ describe('ConventionController', () => {
     it('does not query for a short search', async () => {
       await expect(controller.searchUsers('ad')).resolves.toEqual([]);
       expect(mockCtx.prisma.user.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('checkInAttendee', () => {
+    const body = { name: 'ada  lovelace', badgeNumber: '42' };
+
+    beforeEach(() => {
+      mockCtx.prisma.convention.findFirst.mockResolvedValue({ id: 3 } as any);
+    });
+
+    it("refuses when the convention isn't running", async () => {
+      mockCtx.prisma.convention.findFirst.mockResolvedValue(null);
+
+      await expect(controller.checkInAttendee(3, body)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mockCtx.prisma.convention.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 3,
+          cancelled: false,
+          startDate: { lte: expect.any(Date) },
+          endDate: { gte: expect.any(Date) },
+        },
+        select: { id: true },
+      });
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      'only sets the checkedIn flag (already checked in: %s)',
+      async (checkedIn) => {
+        mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+          id: 5,
+          conventionId: 3,
+          badgeName: 'Ada Lovelace',
+          checkedIn,
+        } as any);
+
+        await expect(controller.checkInAttendee(3, body)).resolves.toEqual({
+          success: true,
+        });
+        expect(mockCtx.prisma.attendee.findUnique).toHaveBeenCalledWith({
+          where: {
+            conventionId_badgeNumber: { conventionId: 3, badgeNumber: '42' },
+          },
+        });
+        expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+          where: { id: 5 },
+          data: { checkedIn: true },
+        });
+      },
+    );
+
+    it.each([
+      ['the badge number is unknown', null],
+      ['the name is different', { id: 5, badgeName: 'Grace Hopper' }],
+    ])('responds NotFound when %s', async (_, attendee) => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue(attendee as any);
+
+      await expect(controller.checkInAttendee(3, body)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    const validate = (value: unknown) =>
+      new ValidationPipe({ whitelist: true, transform: true }).transform(
+        value,
+        { type: 'body', metatype: CheckInAttendeeDto },
+      );
+
+    it('trims the fields', async () => {
+      await expect(
+        validate({ name: ' Ada ', badgeNumber: ' 42 ' }),
+      ).resolves.toEqual({ name: 'Ada', badgeNumber: '42' });
+    });
+
+    it.each([
+      {},
+      { name: 'Ada' },
+      { name: '  ', badgeNumber: '42' },
+      { name: 'Ada', badgeNumber: 42 },
+    ])('rejects the body %j', async (value) => {
+      await expect(validate(value)).rejects.toThrow();
+    });
+
+    it('needs the kiosk guard', () => {
+      expect(
+        Reflect.getMetadata(
+          '__guards__',
+          ConventionController.prototype.checkInAttendee,
+        ),
+      ).toEqual([JwtAuthGuard, ConventionKioskGuard]);
     });
   });
 
