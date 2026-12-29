@@ -290,7 +290,7 @@ export class OrganizationController {
       // checkOutId is filled in by the service from the route param.
       players as Prisma.PlayerCreateManyInput[],
       this.ctx,
-      // CheckOutGuard admits only staff (admin/geekGuide) and has already
+      // CheckOutGuard admits only staff (admin/librarian) and has already
       // verified conId belongs to the org, so no attendee restriction applies.
       { conventionId: Number(conId) },
     );

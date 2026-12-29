@@ -84,6 +84,7 @@ describe('UserConventionPermissionsController', () => {
       const result = await controller.updateConventionPermission('4', {
         admin: true,
         geekGuide: false,
+        librarian: false,
         attendee: true,
       });
 
@@ -92,7 +93,12 @@ describe('UserConventionPermissionsController', () => {
         mockCtx.prisma.userConventionPermissions.update,
       ).toHaveBeenCalledWith({
         where: { id: 4 },
-        data: { admin: true, geekGuide: false, attendee: true },
+        data: {
+          admin: true,
+          geekGuide: false,
+          librarian: false,
+          attendee: true,
+        },
       });
     });
   });
@@ -105,6 +111,7 @@ describe('UserConventionPermissionsController', () => {
         conventionId: 1,
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: false,
         attendee: false,
       };
@@ -118,6 +125,7 @@ describe('UserConventionPermissionsController', () => {
         conventionId: 1,
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: false,
         attendee: false,
       });
@@ -140,6 +148,7 @@ describe('UserConventionPermissionsController', () => {
         email: 'existing@example.com',
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: true,
         attendee: true,
       });
@@ -157,6 +166,7 @@ describe('UserConventionPermissionsController', () => {
           conventionId: 3,
           admin: true,
           geekGuide: false,
+          librarian: false,
           kiosk: true,
           attendee: true,
         },
@@ -177,6 +187,7 @@ describe('UserConventionPermissionsController', () => {
         email: 'new@example.com',
         admin: false,
         geekGuide: true,
+        librarian: true,
         kiosk: false,
         attendee: false,
       });
@@ -193,6 +204,7 @@ describe('UserConventionPermissionsController', () => {
           conventionId: 3,
           admin: false,
           geekGuide: true,
+          librarian: true,
           kiosk: false,
           attendee: false,
         },
@@ -210,6 +222,7 @@ describe('UserConventionPermissionsController', () => {
           email: 'existing@example.com',
           admin: true,
           geekGuide: false,
+          librarian: false,
           kiosk: false,
           attendee: true,
         }),

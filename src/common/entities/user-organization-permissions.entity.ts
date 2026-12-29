@@ -7,8 +7,10 @@ export class UserOrganizationPermissionsEntity implements UserOrganizationPermis
   organizationId: number;
   /** Full administrative control of the organization. */
   admin: boolean;
-  /** "Geek Guide" role — staff/volunteer helping run library operations. */
+  /** Geek guide (volunteer) of the organization; grants no access. */
   geekGuide: boolean;
+  /** Staff access for running the library. */
+  librarian: boolean;
   /** Access to the convention's kiosk interface. */
   kiosk: boolean;
   /** View-only access. */

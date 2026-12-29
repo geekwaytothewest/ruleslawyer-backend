@@ -1,3 +1,5 @@
+import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
+import { JwtAuthGuard } from '../../guards/auth/auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConventionController } from './convention.controller';
 import {
@@ -18,6 +20,7 @@ import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
+import { SetPrizeEligibilityDto } from './dto/set-prize-eligibility.dto';
 import { createMock } from '@golevelup/ts-jest';
 import fastify = require('fastify');
 import { ConventionModule } from '../../modules/convention/convention.module';
@@ -719,6 +722,55 @@ describe('ConventionController', () => {
     it('does not query for a short search', async () => {
       await expect(controller.searchUsers('ad')).resolves.toEqual([]);
       expect(mockCtx.prisma.user.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setPrizeEligibility', () => {
+    it.each([true, false])('sets the flag to %s', async (eligibleForPrizes) => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        id: 5,
+        conventionId: 3,
+      } as any);
+
+      await controller.setPrizeEligibility('3', 5, { eligibleForPrizes });
+
+      expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { eligibleForPrizes },
+      });
+    });
+
+    it.each([
+      ['missing', null],
+      ['at another convention', { id: 5, conventionId: 4 }],
+    ])('rejects an attendee that is %s', async (_, attendee) => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue(attendee as any);
+
+      await expect(
+        controller.setPrizeEligibility('3', 5, { eligibleForPrizes: true }),
+      ).rejects.toThrow('attendee not found');
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it.each([{}, { eligibleForPrizes: 'false' }, { eligibleForPrizes: null }])(
+      'rejects the body %j',
+      async (body) => {
+        await expect(
+          new ValidationPipe({ whitelist: true, transform: true }).transform(
+            body,
+            { type: 'body', metatype: SetPrizeEligibilityDto },
+          ),
+        ).rejects.toThrow();
+      },
+    );
+
+    it('is for convention and organization admins only', () => {
+      expect(
+        Reflect.getMetadata(
+          '__guards__',
+          ConventionController.prototype.setPrizeEligibility,
+        ),
+      ).toEqual([JwtAuthGuard, ConventionAdminGuard]);
     });
   });
 

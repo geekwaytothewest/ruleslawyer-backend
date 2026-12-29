@@ -365,7 +365,7 @@ export class LegacyController {
 
         if (
           permissions[0]?.attendee &&
-          !permissions[0]?.geekGuide &&
+          !permissions[0]?.librarian &&
           !permissions[0]?.admin
         ) {
           this.logger.warn(

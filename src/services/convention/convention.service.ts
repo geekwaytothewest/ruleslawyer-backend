@@ -686,6 +686,7 @@ export class ConventionService {
     permissions: {
       admin: boolean;
       geekGuide: boolean;
+      librarian: boolean;
       kiosk: boolean;
       attendee: boolean;
     },
@@ -710,6 +711,7 @@ export class ConventionService {
           conventionId: Number(conventionId),
           admin: permissions.admin,
           geekGuide: permissions.geekGuide,
+          librarian: permissions.librarian,
           kiosk: permissions.kiosk,
           attendee: permissions.attendee,
         },

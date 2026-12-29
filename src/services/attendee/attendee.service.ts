@@ -10,6 +10,7 @@ import {
 import { badgeNamesMatch } from '../../utils/badge-name';
 import { PronounsMatcher, PronounsRelationInput } from '../../utils/pronouns';
 import { generateRegistrationCode } from '../../utils/registration-code';
+import { isBlankBadge } from '../../utils/blank-badge';
 
 // Player search limits (see searchPlayers).
 export const PLAYER_SEARCH_MIN_LENGTH = 3;
@@ -411,10 +412,7 @@ export class AttendeeService {
           );
         }
 
-        if (
-          !newBadge.badgeName.startsWith('Attendee Blank') &&
-          !newBadge.badgeName.startsWith('Blank Vendor')
-        ) {
+        if (!isBlankBadge(newBadge.badgeName)) {
           throw new Error(
             `Badge replacement can only be done to unassigned badges.`,
           );
@@ -452,6 +450,7 @@ export class AttendeeService {
             legalName: oldBadge.legalName,
             badgeName: oldBadge.badgeName,
             email: oldBadge.email,
+            eligibleForPrizes: oldBadge.eligibleForPrizes,
             user: oldBadge.userId
               ? { connect: { id: oldBadge.userId } }
               : { disconnect: true },
@@ -467,6 +466,18 @@ export class AttendeeService {
           },
           data: {
             attendeeId: newBadge?.id,
+          },
+        });
+
+        // Before the copies: certifying a draw locks its wins and then awards
+        // the copies from them, so in this order a concurrent certification
+        // can't leave a copy with the old badge.
+        await prisma.drawWin.updateMany({
+          where: {
+            attendeeId: oldBadge.id,
+          },
+          data: {
+            attendeeId: newBadge.id,
           },
         });
 

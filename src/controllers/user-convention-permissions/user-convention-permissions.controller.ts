@@ -139,6 +139,7 @@ export class UserConventionPermissionsController {
         },
         admin: permissionData.admin,
         geekGuide: permissionData.geekGuide,
+        librarian: permissionData.librarian,
         kiosk: permissionData.kiosk,
         attendee: permissionData.attendee,
       },
@@ -193,6 +194,7 @@ export class UserConventionPermissionsController {
       {
         admin: body.admin,
         geekGuide: body.geekGuide,
+        librarian: body.librarian,
         kiosk: body.kiosk,
         attendee: body.attendee,
       },

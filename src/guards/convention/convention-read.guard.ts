@@ -57,7 +57,7 @@ export class ConventionReadGuard implements CanActivate {
       con?.users?.filter(
         (u) =>
           u.userId === user.id &&
-          (u.admin || u.geekGuide || u.attendee || u.kiosk),
+          (u.admin || u.librarian || u.attendee || u.kiosk),
       ).length > 0
     ) {
       return true;
@@ -83,7 +83,7 @@ export class ConventionReadGuard implements CanActivate {
 
     if (
       org?.users?.filter(
-        (u) => u.userId === user.id && (u.admin || u.geekGuide || u.kiosk),
+        (u) => u.userId === user.id && (u.admin || u.librarian || u.kiosk),
       ).length > 0
     ) {
       return true;

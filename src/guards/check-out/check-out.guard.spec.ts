@@ -187,7 +187,15 @@ describe('CheckOutGuard', () => {
       });
 
       const con = buildConvention({
-        users: [{ id: 99, userId: 1, admin: true, geekGuide: false }],
+        users: [
+          {
+            id: 99,
+            userId: 1,
+            admin: true,
+            geekGuide: false,
+            librarian: false,
+          },
+        ],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -195,7 +203,27 @@ describe('CheckOutGuard', () => {
       await expect(guard.canActivate(context)).resolves.toBeTruthy();
     });
 
-    it('should return true if convention geek guide', async () => {
+    it('should return false for a geek guide who is not a librarian', async () => {
+      const geekGuide = [
+        { id: 1, userId: 2, admin: false, geekGuide: true, librarian: false },
+      ];
+      mockCtx.prisma.convention.findUnique.mockResolvedValue(
+        buildConvention({ users: geekGuide }),
+      );
+      mockCtx.prisma.organization.findUnique.mockResolvedValue(
+        buildOrganization({ users: geekGuide }),
+      );
+      const context = createMock<ExecutionContext>({
+        getArgByIndex: () => ({
+          params: { id: 1, colId: 1, conId: 1 },
+          user: { user: { id: 2 } },
+        }),
+      });
+
+      expect(await guard.canActivate(context)).toBe(false);
+    });
+
+    it('should return true if convention librarian', async () => {
       const context = createMock<ExecutionContext>({
         getArgByIndex: () => ({
           user: {
@@ -210,7 +238,15 @@ describe('CheckOutGuard', () => {
       });
 
       const con = buildConvention({
-        users: [{ id: 99, userId: 1, admin: false, geekGuide: true }],
+        users: [
+          {
+            id: 99,
+            userId: 1,
+            admin: false,
+            geekGuide: false,
+            librarian: true,
+          },
+        ],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -218,7 +254,7 @@ describe('CheckOutGuard', () => {
       await expect(guard.canActivate(context)).resolves.toBeTruthy();
     });
 
-    it('should return false if convention permission lacks admin/geekGuide', async () => {
+    it('should return false if convention permission lacks admin/librarian', async () => {
       const context = createMock<ExecutionContext>({
         getArgByIndex: () => ({
           user: {
@@ -233,7 +269,15 @@ describe('CheckOutGuard', () => {
       });
 
       const con = buildConvention({
-        users: [{ id: 99, userId: 1, admin: false, geekGuide: false }],
+        users: [
+          {
+            id: 99,
+            userId: 1,
+            admin: false,
+            geekGuide: false,
+            librarian: false,
+          },
+        ],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -258,7 +302,9 @@ describe('CheckOutGuard', () => {
       // Permission row id collides with user id, but userId belongs to a
       // different user — this must NOT grant access.
       const con = buildConvention({
-        users: [{ id: 1, userId: 2, admin: true, geekGuide: true }],
+        users: [
+          { id: 1, userId: 2, admin: true, geekGuide: false, librarian: true },
+        ],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -281,7 +327,7 @@ describe('CheckOutGuard', () => {
       });
 
       const con = buildConvention({
-        users: [{ id: 99, userId: 2, geekGuide: true }],
+        users: [{ id: 99, userId: 2, geekGuide: false, librarian: true }],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -296,7 +342,7 @@ describe('CheckOutGuard', () => {
       await expect(guard.canActivate(context)).resolves.toBeTruthy();
     });
 
-    it('should return true if user is org geek guide', async () => {
+    it('should return true if user is org librarian', async () => {
       const context = createMock<ExecutionContext>({
         getArgByIndex: () => ({
           user: {
@@ -318,7 +364,7 @@ describe('CheckOutGuard', () => {
 
       const org = buildOrganization({
         ownerId: 1,
-        users: [{ id: 1, userId: 2, geekGuide: true }],
+        users: [{ id: 1, userId: 2, geekGuide: false, librarian: true }],
       });
 
       mockCtx.prisma.organization.findUnique.mockResolvedValue(org);
@@ -371,7 +417,7 @@ describe('CheckOutGuard', () => {
       });
 
       const con = buildConvention({
-        users: [{ id: 99, userId: 2, geekGuide: true }],
+        users: [{ id: 99, userId: 2, geekGuide: false, librarian: true }],
       });
 
       mockCtx.prisma.convention.findUnique.mockResolvedValue(con);
@@ -457,7 +503,15 @@ describe('CheckOutGuard', () => {
     beforeEach(() => {
       mockCtx.prisma.convention.findUnique.mockResolvedValue(
         buildConvention({
-          users: [{ id: 99, userId: 1, admin: false, geekGuide: true }],
+          users: [
+            {
+              id: 99,
+              userId: 1,
+              admin: false,
+              geekGuide: false,
+              librarian: true,
+            },
+          ],
         }),
       );
     });

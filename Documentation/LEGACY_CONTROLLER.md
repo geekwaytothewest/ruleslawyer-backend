@@ -95,7 +95,11 @@ Examples of those legacy consumers:
 - [frontends](https://github.com/geekwaytothewest/frontends) — the legacy
   admin/library apps.
 - [pnw-picker](https://github.com/geekwaytothewest/pnw-picker) — the legacy app
-  for picking winners from play-and-win collections.
+  for picking winners from play-and-win collections. It is superseded by the
+  drawings in the dashboard, which use
+  [`draw.controller.ts`](../src/controllers/draw/draw.controller.ts)
+  (`/api/draw`) instead of this controller. See
+  [`ON_SITE_SETUP.md`](./ON_SITE_SETUP.md#prize-drawings).
 
 New functionality should generally live in a purpose-specific controller using
 current conventions rather than be added here.

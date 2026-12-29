@@ -145,6 +145,7 @@ describe('UserOrganizationPermissionsController', () => {
       const result = await controller.updateOrganizationPermission('4', {
         admin: true,
         geekGuide: false,
+        librarian: false,
         readOnly: true,
       });
 
@@ -153,7 +154,12 @@ describe('UserOrganizationPermissionsController', () => {
         mockCtx.prisma.userOrganizationPermissions.update,
       ).toHaveBeenCalledWith({
         where: { id: 4 },
-        data: { admin: true, geekGuide: false, readOnly: true },
+        data: {
+          admin: true,
+          geekGuide: false,
+          librarian: false,
+          readOnly: true,
+        },
       });
     });
   });
@@ -166,6 +172,7 @@ describe('UserOrganizationPermissionsController', () => {
         organizationId: 1,
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: false,
         readOnly: false,
       };
@@ -179,6 +186,7 @@ describe('UserOrganizationPermissionsController', () => {
         organizationId: 1,
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: false,
         readOnly: false,
       });
@@ -201,6 +209,7 @@ describe('UserOrganizationPermissionsController', () => {
         email: 'existing@example.com',
         admin: true,
         geekGuide: false,
+        librarian: false,
         kiosk: true,
         readOnly: true,
       });
@@ -218,6 +227,7 @@ describe('UserOrganizationPermissionsController', () => {
           organizationId: 10,
           admin: true,
           geekGuide: false,
+          librarian: false,
           kiosk: true,
           readOnly: true,
         },
@@ -238,6 +248,7 @@ describe('UserOrganizationPermissionsController', () => {
         email: 'new@example.com',
         admin: false,
         geekGuide: true,
+        librarian: true,
         kiosk: false,
         readOnly: false,
       });
@@ -254,6 +265,7 @@ describe('UserOrganizationPermissionsController', () => {
           organizationId: 10,
           admin: false,
           geekGuide: true,
+          librarian: true,
           kiosk: false,
           readOnly: false,
         },
@@ -271,6 +283,7 @@ describe('UserOrganizationPermissionsController', () => {
           email: 'existing@example.com',
           admin: true,
           geekGuide: false,
+          librarian: false,
           kiosk: false,
           readOnly: true,
         }),

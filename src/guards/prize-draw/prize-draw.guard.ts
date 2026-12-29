@@ -57,6 +57,7 @@ export class PrizeDrawGuard implements CanActivate {
         conRole &&
         (conRole.admin ||
           conRole.geekGuide ||
+          conRole.librarian ||
           conRole.attendee ||
           conRole.kiosk),
       );

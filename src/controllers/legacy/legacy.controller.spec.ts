@@ -908,7 +908,7 @@ describe('LegacyController', () => {
 
       mockCtx.prisma.attendee.findMany.mockResolvedValue(attendees);
       mockCtx.prisma.userConventionPermissions.findMany.mockResolvedValue([
-        { attendee: true, geekGuide: true, admin: false },
+        { attendee: true, geekGuide: false, librarian: true, admin: false },
       ] as any);
 
       const req = {
@@ -2796,6 +2796,7 @@ describe('LegacyController', () => {
         {
           attendee: true,
           geekGuide: false,
+          librarian: false,
           admin: false,
         },
       ] as any);

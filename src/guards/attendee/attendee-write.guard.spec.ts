@@ -81,7 +81,7 @@ describe('AttendeeWriteGuard', () => {
 
   it.each([
     ['convention admin', { admin: true }],
-    ['convention geekGuide', { geekGuide: true }],
+    ['convention librarian', { geekGuide: false, librarian: true }],
   ])('allows a %s', async (_label, flags) => {
     mockAttendee();
     mockConventionUsers([{ userId: 2, ...flags }]);
@@ -93,7 +93,7 @@ describe('AttendeeWriteGuard', () => {
 
   it.each([
     ['org admin', { admin: true }],
-    ['org geekGuide', { geekGuide: true }],
+    ['org librarian', { geekGuide: false, librarian: true }],
   ])('allows an %s', async (_label, flags) => {
     mockAttendee();
     mockConventionUsers([]);

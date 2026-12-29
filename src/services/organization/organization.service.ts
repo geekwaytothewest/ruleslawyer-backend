@@ -96,6 +96,7 @@ export class OrganizationService {
     permissions: {
       admin: boolean;
       geekGuide: boolean;
+      librarian: boolean;
       kiosk: boolean;
       readOnly: boolean;
     },
@@ -120,6 +121,7 @@ export class OrganizationService {
           organizationId: Number(organizationId),
           admin: permissions.admin,
           geekGuide: permissions.geekGuide,
+          librarian: permissions.librarian,
           kiosk: permissions.kiosk,
           readOnly: permissions.readOnly,
         },

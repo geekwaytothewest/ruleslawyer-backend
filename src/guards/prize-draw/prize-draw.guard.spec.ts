@@ -8,6 +8,7 @@ import { LegacyModule } from '../../modules/legacy/legacy.module';
 const noRoles = {
   admin: false,
   geekGuide: false,
+  librarian: false,
   attendee: false,
   kiosk: false,
 };
@@ -86,6 +87,7 @@ describe('PrizeDrawGuard', () => {
   it.each([
     ['attendee', { attendee: true }],
     ['geekGuide', { geekGuide: true }],
+    ['librarian', { librarian: true }],
     ['kiosk', { kiosk: true }],
   ])('denies a person who is only a convention %s', async (_role, roles) => {
     conWithRole(9, roles);

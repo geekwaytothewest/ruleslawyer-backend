@@ -36,6 +36,10 @@ model User {
   UserOrganizationPermissions UserOrganizationPermissions[]
   UserConventionPermissions   UserConventionPermissions[]
   Attendee                    Attendee[]
+  /// Draws this user ran.
+  drawsRun                    Draw[]                        @relation("DrawnBy")
+  /// Draws this user certified.
+  drawsCertified              Draw[]                        @relation("CertifiedBy")
 }
 
 /// A person registered for a specific convention. Each row is convention-scoped:
@@ -77,6 +81,8 @@ model Attendee {
   checkOuts           CheckOut[]
   /// Game sessions this attendee participated in (across any checkout).
   players             Player[]
+  /// Wins in draws, including voided and uncertified ones.
+  drawWins          DrawWin[]
   merch               String?
   /// Whether the attendee is eligible to win game-copy prize drawings.
   eligibleForPrizes   Boolean     @default(true)
@@ -113,8 +119,12 @@ model UserOrganizationPermissions {
   organizationId Int
   /// Full administrative control of the organization.
   admin          Boolean
-  /// "Geek Guide" role — staff/volunteer helping run library operations.
+  /// Geek guides, the organization's volunteers. Only decides who can win door
+  /// prizes meant for them; it grants no access.
   geekGuide      Boolean
+  /// Staff access for running the library: check-outs, check-ins, plays and
+  /// attendees.
+  librarian      Boolean      @default(false)
   /// Access to the convention's kiosk interface.
   kiosk        Boolean        @default(false)
   /// View-only access.
@@ -133,8 +143,11 @@ model UserConventionPermissions {
   conventionId Int
   /// Full administrative control of the convention.
   admin        Boolean
-  /// "Geek Guide" role — staff/volunteer for this convention.
+  /// Geek guides, this convention's volunteers. Only decides who can win door
+  /// prizes meant for them; it grants no access.
   geekGuide    Boolean
+  /// Staff access for running the library at this convention.
+  librarian    Boolean    @default(false)
   /// Access to the convention's kiosk interface.
   kiosk        Boolean        @default(false)
   /// Standard attendee-level access.
@@ -206,6 +219,7 @@ model Collection {
   allowWinning   Boolean                 @default(false)
   archived       Boolean                 @default(false)
   conventions    ConventionCollections[]
+  draws          Draw[]
 
   @@unique([organizationId, name])
 }
@@ -275,7 +289,10 @@ model Copy {
   checkOuts             CheckOut[]
   organization          Organization @relation(fields: organizationId, references: [id])
   organizationId        Int
+  drawWins           DrawWin[]
 
+  /// One win per badge per collection. Copies without a winner don't conflict.
+  @@unique([collectionId, winnerId])
   @@unique([collectionId, barcode])
   @@unique([collectionId, barcodeLabel])
   @@unique([organizationId, barcode])
@@ -298,6 +315,8 @@ model CheckOut {
   players    Player[]
   /// Whether the post-play ratings for this checkout have been submitted.
   submitted  Boolean   @default(false)
+  /// Draw wins awarded from this play.
+  drawWins   DrawWin[]
 }
 
 /// One attendee's participation in a CheckOut (a game session), capturing their
@@ -310,7 +329,8 @@ model Player {
   attendeeId Int
   /// This player's rating of the game from the session.
   rating     Int?
-  /// Whether the player wants to be entered to win this copy.
+  /// Whether the player wants to be entered to win this game. Plays count per
+  /// game: a play of one copy enters them for every copy in its collection.
   wantToWin  Boolean
 
   @@unique([checkOutId, attendeeId])
@@ -344,6 +364,7 @@ model Convention {
   /// Convention id in the external Tabletop.Events system.
   tteConventionId   String?
   collections       ConventionCollections[]
+  draws             Draw[]
   /// Whether Play & Win plays can still be entered or edited. Staff close it to
   /// cut off entries (e.g. before the prize drawing).
   playAndWinOpen    Boolean                     @default(true)
@@ -361,4 +382,71 @@ model ConventionCollections {
   collection   Collection @relation(fields: collectionId, references: [id])
 
   @@unique([conventionId, collectionId])
+}
+
+/// How a Draw picks winners.
+enum DrawType {
+  /// For each copy, a random play of its game, then a random player from it.
+  PLAY_AND_WIN
+  /// For each copy, a random badge.
+  DOOR_PRIZES
+}
+
+/// A prize drawing for a collection. Its winners are provisional until it
+/// is certified, which awards the copies (Copy.winnerId) and rules out any
+/// further draw for the collection. An uncertified draw can be replaced by a
+/// redraw, which voids it but keeps it on record.
+///
+/// A partial unique index (Draw_collectionId_active_key, in the migration only,
+/// as this schema can't express it) allows one draw that isn't voided per
+/// collection.
+model Draw {
+  id             Int        @id @default(autoincrement())
+  collection     Collection @relation(fields: collectionId, references: [id])
+  collectionId   Int
+  /// The convention whose attendees and plays were entered.
+  convention     Convention @relation(fields: conventionId, references: [id])
+  conventionId   Int
+  drawnAt        DateTime   @default(now())
+  drawnBy        User       @relation("DrawnBy", fields: drawnById, references: [id])
+  drawnById      Int
+  type           DrawType   @default(PLAY_AND_WIN)
+  /// DOOR_PRIZES only: whether just geek guides were entered, rather than every
+  /// attendee.
+  geekGuidesOnly Boolean    @default(false)
+  /// DOOR_PRIZES only: whether attendees who had already won a door prize from
+  /// another collection at the convention were left out.
+  onePerConvention Boolean  @default(false)
+  /// PLAY_AND_WIN only: shortest and longest play that counted, in minutes.
+  /// Null means no limit.
+  minDuration    Float?
+  maxDuration    Float?
+  /// When set, the draw is final.
+  certifiedAt    DateTime?
+  certifiedBy    User?      @relation("CertifiedBy", fields: certifiedById, references: [id])
+  certifiedById  Int?
+  /// When set, the draw was replaced by a redraw.
+  voidedAt       DateTime?
+  voidReason     String?
+  wins           DrawWin[]
+
+  @@index([collectionId])
+}
+
+/// One copy won in a Draw and, for PLAY_AND_WIN, the play it was won from.
+model DrawWin {
+  id         Int       @id @default(autoincrement())
+  draw       Draw      @relation(fields: drawId, references: [id])
+  drawId     Int
+  copy       Copy      @relation(fields: copyId, references: [id])
+  copyId     Int
+  attendee   Attendee  @relation(fields: attendeeId, references: [id])
+  attendeeId Int
+  /// The play that was picked; the winner was then picked from its players.
+  /// Null for DOOR_PRIZES.
+  checkOut   CheckOut? @relation(fields: checkOutId, references: [id], onDelete: Restrict)
+  checkOutId Int?
+
+  @@unique([drawId, copyId])
+  @@unique([drawId, attendeeId])
 }

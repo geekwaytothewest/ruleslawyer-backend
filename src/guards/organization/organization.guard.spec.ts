@@ -276,7 +276,7 @@ describe('OrganizationGuard', () => {
     expect(await readGuard.canActivate(context2)).toBeTruthy();
   });
 
-  it('read guard should return true for a geekGuide', async () => {
+  it('read guard should return true for a librarian', async () => {
     const context = createMock<ExecutionContext>({
       getArgByIndex: () => ({
         user: {
@@ -296,7 +296,8 @@ describe('OrganizationGuard', () => {
           id: 1,
           userId: 2,
           admin: false,
-          geekGuide: true,
+          geekGuide: false,
+          librarian: true,
         },
       ],
     };
@@ -427,7 +428,7 @@ describe('OrganizationGuard', () => {
       expect(await adminGuard.canActivate(context)).toBeTruthy();
     });
 
-    it('returns false for a non-admin (geekGuide) org member', async () => {
+    it('returns false for a non-admin (librarian) org member', async () => {
       const context = createMock<ExecutionContext>({
         getArgByIndex: () => ({
           user: { user: { id: 2, superAdmin: false } },
@@ -438,7 +439,9 @@ describe('OrganizationGuard', () => {
         id: 1,
         ownerId: 99,
         name: 'Geekway',
-        users: [{ id: 1, userId: 2, admin: false, geekGuide: true }],
+        users: [
+          { id: 1, userId: 2, admin: false, geekGuide: false, librarian: true },
+        ],
       } as never);
       expect(await adminGuard.canActivate(context)).toBeFalsy();
     });

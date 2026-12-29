@@ -106,7 +106,7 @@ describe('ConventionReadGuard', () => {
     expect(await guard.canActivate(context)).toBeTruthy();
   });
 
-  it('should return true for a convention geekGuide', async () => {
+  it('should return true for a convention librarian', async () => {
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 1 },
@@ -114,7 +114,7 @@ describe('ConventionReadGuard', () => {
 
     mockCtx.prisma.convention.findUnique.mockResolvedValue({
       ...baseCon,
-      users: [{ id: 1, userId: 2, geekGuide: true }],
+      users: [{ id: 1, userId: 2, geekGuide: false, librarian: true }],
     });
 
     expect(await guard.canActivate(context)).toBeTruthy();
@@ -186,7 +186,7 @@ describe('ConventionReadGuard', () => {
     expect(await guard.canActivate(context)).toBeTruthy();
   });
 
-  it('should return true for an organization geekGuide', async () => {
+  it('should return true for an organization librarian', async () => {
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 1 },
@@ -199,7 +199,7 @@ describe('ConventionReadGuard', () => {
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 1,
       ownerId: 99,
-      users: [{ id: 1, userId: 2, geekGuide: true }],
+      users: [{ id: 1, userId: 2, geekGuide: false, librarian: true }],
     } as any);
 
     expect(await guard.canActivate(context)).toBeTruthy();
@@ -428,7 +428,7 @@ describe('ConventionWriteGuard', () => {
     expect(await guard.canActivate(context)).toBeTruthy();
   });
 
-  it('should return false for an organization geekGuide', async () => {
+  it('should return false for an organization librarian', async () => {
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 1 },
@@ -441,7 +441,7 @@ describe('ConventionWriteGuard', () => {
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 1,
       ownerId: 99,
-      users: [{ id: 1, userId: 2, geekGuide: true }],
+      users: [{ id: 1, userId: 2, geekGuide: false, librarian: true }],
     } as any);
 
     expect(await guard.canActivate(context)).toBeFalsy();
@@ -557,7 +557,9 @@ describe('ConventionAdminGuard', () => {
 
     mockCtx.prisma.convention.findUnique.mockResolvedValue({
       ...baseCon,
-      users: [{ id: 1, userId: 2, admin: false, geekGuide: true }],
+      users: [
+        { id: 1, userId: 2, admin: false, geekGuide: false, librarian: true },
+      ],
     });
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 1,
@@ -625,7 +627,7 @@ describe('ConventionAdminGuard', () => {
     expect(await guard.canActivate(context)).toBeTruthy();
   });
 
-  it('should return false for an organization geekGuide', async () => {
+  it('should return false for an organization librarian', async () => {
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 1 },
@@ -638,7 +640,7 @@ describe('ConventionAdminGuard', () => {
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 1,
       ownerId: 99,
-      users: [{ id: 1, userId: 2, geekGuide: true }],
+      users: [{ id: 1, userId: 2, geekGuide: false, librarian: true }],
     } as any);
 
     expect(await guard.canActivate(context)).toBeFalsy();

@@ -20,6 +20,10 @@ export class CreateOrganizationPermissionDto {
 
   @ApiProperty()
   @IsBoolean()
+  librarian: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
   kiosk: boolean;
 
   @ApiProperty()

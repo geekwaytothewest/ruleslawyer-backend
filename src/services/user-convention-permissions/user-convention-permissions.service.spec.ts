@@ -372,6 +372,7 @@ describe('UserConventionPermissionsService', () => {
           convention: { connect: { id: 2 } },
           admin: false,
           geekGuide: false,
+          librarian: false,
           kiosk: false,
           attendee: true,
         },
