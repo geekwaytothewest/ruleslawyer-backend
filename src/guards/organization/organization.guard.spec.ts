@@ -463,4 +463,91 @@ describe('OrganizationGuard', () => {
       expect(await adminGuard.canActivate(context)).toBeTruthy();
     });
   });
+
+  // Routes such as POST /userConPerm/convention/:conId/addUser name only a
+  // convention, so the guard has to look up which organization owns it.
+  describe('admin guard with a convention', () => {
+    const contextFor = (request: object) =>
+      createMock<ExecutionContext>({
+        getArgByIndex: () => ({
+          user: { user: { id: 2, superAdmin: false } },
+          ...request,
+        }),
+      });
+
+    const mockOrg = (org: object) =>
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 1,
+        ownerId: 99,
+        name: 'Geekway',
+        users: [],
+        ...org,
+      } as never);
+
+    beforeEach(() => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 5,
+        organizationId: 1,
+      } as never);
+    });
+
+    it("lets in an admin of the convention's organization", async () => {
+      mockOrg({ users: [{ id: 1, userId: 2, admin: true }] });
+
+      expect(
+        await adminGuard.canActivate(contextFor({ params: { conId: '5' } })),
+      ).toBe(true);
+      expect(mockCtx.prisma.convention.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 5 } }),
+      );
+      expect(mockCtx.prisma.organization.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 1 } }),
+      );
+    });
+
+    it("keeps out someone who is not an admin of the convention's organization", async () => {
+      mockOrg({ users: [{ id: 1, userId: 2, admin: false }] });
+
+      expect(
+        await adminGuard.canActivate(contextFor({ params: { conId: '5' } })),
+      ).toBe(false);
+    });
+
+    it('accepts a matching organization id', async () => {
+      mockOrg({ ownerId: 2 });
+
+      expect(
+        await adminGuard.canActivate(
+          contextFor({ params: { conId: '5', orgId: '1' } }),
+        ),
+      ).toBe(true);
+    });
+
+    // The user owns every organization here, so only the mismatch can refuse.
+    it.each([
+      ['params.id', { params: { conId: '5', id: '3' } }],
+      ['params.orgId', { params: { conId: '5', orgId: '3' } }],
+      [
+        'body.organizationId',
+        { params: { conId: '5' }, body: { organizationId: 3 } },
+      ],
+    ])(
+      'refuses a convention of another organization than %s',
+      async (_, request) => {
+        mockOrg({ ownerId: 2 });
+
+        expect(await adminGuard.canActivate(contextFor(request))).toBe(false);
+      },
+    );
+
+    it.each([
+      ['alone', { conId: '5' }],
+      ['with an organization id', { conId: '5', orgId: '1' }],
+    ])('refuses a convention that does not exist, %s', async (_, params) => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue(null);
+      mockOrg({ ownerId: 2 });
+
+      expect(await adminGuard.canActivate(contextFor({ params }))).toBe(false);
+    });
+  });
 });
