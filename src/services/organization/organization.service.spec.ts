@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrganizationService } from './organization.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -141,6 +143,35 @@ describe('OrganizationService', () => {
       expect(mockCtx.prisma.organization.create).toHaveBeenCalledWith({
         data: { name: 'New Org', ownerId: 3 },
       });
+    });
+
+    it('should say so when the name is taken', async () => {
+      mockCtx.prisma.organization.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('duplicate', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(
+        service.createOrganization('Geekway', 3, ctx),
+      ).rejects.toEqual(
+        new ConflictException(
+          'An organization named "Geekway" already exists.',
+        ),
+      );
+    });
+
+    it('should pass other database errors on', async () => {
+      const error = new Prisma.PrismaClientKnownRequestError('no owner', {
+        code: 'P2003',
+        clientVersion: 'test',
+      });
+      mockCtx.prisma.organization.create.mockRejectedValue(error);
+
+      await expect(service.createOrganization('Geekway', 3, ctx)).rejects.toBe(
+        error,
+      );
     });
   });
 

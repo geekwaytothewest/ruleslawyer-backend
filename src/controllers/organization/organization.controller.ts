@@ -12,7 +12,12 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 import {
   Collection,
   Convention,
@@ -80,6 +85,9 @@ export class OrganizationController {
   @UseGuards(JwtAuthGuard, SuperAdminGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @ApiOkResponse({ type: OrganizationEntity })
+  @ApiConflictResponse({
+    description: 'An organization with this name already exists.',
+  })
   @Post()
   async createOrganization(
     @Body() organizationData: CreateOrganizationDto,
