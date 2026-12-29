@@ -97,7 +97,7 @@ Badge identity syncs with Tabletop.Events (`tte*` fields).
 | tteBadgeId | String? | external Tabletop.Events badge id |
 | email | String? | |
 | pronounsId | Int? | → Pronouns |
-| checkedIn | Boolean | arrived at convention (default `false`) |
+| checkedIn | Boolean | arrived at convention; set by an admin or by claiming the badge, and needed to win door prizes (default `false`) |
 | printed | Boolean | physical badge printed (default `false`) |
 | registrationCode | String? | |
 | merch | String? | |

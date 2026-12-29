@@ -70,7 +70,8 @@ model Attendee {
   email               String?
   pronouns            Pronouns?  @relation(fields: pronounsId, references: [id])
   pronounsId          Int?
-  /// Whether the attendee has checked in / arrived at the convention.
+  /// Whether the attendee has checked in / arrived at the convention. Set by
+  /// an admin, or by claiming the badge. Door prize draws need it.
   checkedIn           Boolean    @default(false)
   /// Whether the physical badge has been printed.
   printed             Boolean    @default(false)
@@ -388,7 +389,7 @@ model ConventionCollections {
 enum DrawType {
   /// For each copy, a random play of its game, then a random player from it.
   PLAY_AND_WIN
-  /// For each copy, a random badge.
+  /// For each copy, a random badge that is checked in.
   DOOR_PRIZES
 }
 
@@ -412,7 +413,7 @@ model Draw {
   drawnById      Int
   type           DrawType   @default(PLAY_AND_WIN)
   /// DOOR_PRIZES only: whether just geek guides were entered, rather than every
-  /// attendee.
+  /// checked-in badge.
   geekGuidesOnly Boolean    @default(false)
   /// DOOR_PRIZES only: whether attendees who had already won a door prize from
   /// another collection at the convention were left out.

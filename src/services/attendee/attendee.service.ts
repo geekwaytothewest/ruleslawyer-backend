@@ -451,6 +451,7 @@ export class AttendeeService {
             badgeName: oldBadge.badgeName,
             email: oldBadge.email,
             eligibleForPrizes: oldBadge.eligibleForPrizes,
+            checkedIn: oldBadge.checkedIn,
             user: oldBadge.userId
               ? { connect: { id: oldBadge.userId } }
               : { disconnect: true },

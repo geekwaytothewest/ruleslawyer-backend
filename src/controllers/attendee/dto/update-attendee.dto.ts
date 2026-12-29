@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsEmail,
   IsInt,
   IsOptional,
@@ -8,14 +9,15 @@ import {
 } from 'class-validator';
 
 /**
- * The attendee fields staff may edit through `PUT /attendee/:id`.
+ * The attendee fields admins may edit through `PUT /attendee/:id`.
  *
  * This is an allowlist: the route's ValidationPipe rejects any other property.
  * Relations (convention, user, copies won, checkouts, prize-entry players)
  * and status flags (eligibleForPrizes, lostBadge, registrationCode, ...) are
  * deliberately absent — they have dedicated flows (badge transfer/replacement,
  * QR claim, check-out, prize entry) with their own checks, and accepting them
- * here let a caller bypass those checks with nested Prisma writes.
+ * here let a caller bypass those checks with nested Prisma writes. checkedIn is
+ * the exception, as admins check attendees in by hand.
  *
  * Every field is optional so a caller can patch a subset.
  */
@@ -73,4 +75,12 @@ export class UpdateAttendeeDto {
   @ValidateIf((o: UpdateAttendeeDto) => o.email !== '')
   @IsEmail()
   email?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the attendee has checked in / arrived. Needed to win door prizes.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  checkedIn?: boolean;
 }

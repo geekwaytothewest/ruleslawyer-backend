@@ -117,8 +117,8 @@ collection:
 - **Play and Win** — for each copy, picks a random play of its game, then a
   random player from that play who wanted to win. Plays count for every copy of
   the game in the collection.
-- **Door Prizes** — gives each copy to a random badge, from either all attendees
-  or geek guides only. It can also be limited to one door prize per attendee for
+- **Door Prizes** — gives each copy to a random **checked-in** badge, from
+  either all of them or geek guides only. It can also be limited to one door prize per attendee for
   the whole convention.
 
 ### Who can do what
@@ -136,6 +136,11 @@ Convention admins and organization admins can run, redraw and view drawings.
 3. For Play and Win, all kiosk entries are submitted and the games are checked
    back in, as a play only counts once its game is returned. Then turn off
    **Play & Win open** on the convention. Door prizes can be drawn at any time.
+4. For door prizes, attendees are checked in, as other badges aren't entered.
+   Claiming a badge by scanning its QR code checks it in. For anyone without an
+   app account, including children under 13, a convention or organization admin
+   turns on **Checked in** on their badge (open the attendee in the dashboard). They won't see a prize in the app,
+   so tell them if they win.
 
 ### Running a drawing
 

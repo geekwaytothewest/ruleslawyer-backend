@@ -17,7 +17,7 @@ export class DrawOptionsDto {
     enum: DrawType,
     default: DrawType.PLAY_AND_WIN,
     description:
-      "PLAY_AND_WIN picks a play of each copy's game, then one of its players. DOOR_PRIZES gives each copy to a random badge.",
+      "PLAY_AND_WIN picks a play of each copy's game, then one of its players. DOOR_PRIZES gives each copy to a random badge that is checked in.",
   })
   @IsOptional()
   @IsEnum(DrawType)
@@ -26,7 +26,7 @@ export class DrawOptionsDto {
   @ApiPropertyOptional({
     default: false,
     description:
-      'DOOR_PRIZES only: enter just geek guides rather than every attendee.',
+      'DOOR_PRIZES only: enter just geek guides rather than everyone checked in.',
   })
   @IsOptional()
   // The summary takes this as a query parameter, so as text.

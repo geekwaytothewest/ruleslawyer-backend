@@ -530,11 +530,15 @@ describe('AttendeeService', () => {
     });
 
     it.each([true, false])(
-      'moves eligibleForPrizes=%s onto the new badge',
+      'moves eligibleForPrizes=%s and checkedIn onto the new badge',
       async (eligibleForPrizes) => {
         runTransaction();
         mockCtx.prisma.attendee.findUnique
-          .mockResolvedValueOnce({ ...oldBadge, eligibleForPrizes } as any)
+          .mockResolvedValueOnce({
+            ...oldBadge,
+            eligibleForPrizes,
+            checkedIn: true,
+          } as any)
           .mockResolvedValueOnce({
             ...blankBadge,
             eligibleForPrizes: !eligibleForPrizes,
@@ -550,6 +554,7 @@ describe('AttendeeService', () => {
           mockCtx.prisma.attendee.update.mock.calls.map(([args]) => args.data);
         expect(oldUpdate.eligibleForPrizes).toBe(false);
         expect(newUpdate.eligibleForPrizes).toBe(eligibleForPrizes);
+        expect(newUpdate.checkedIn).toBe(true);
       },
     );
 

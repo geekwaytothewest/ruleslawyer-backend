@@ -5,6 +5,10 @@ import { ConventionService } from '../../services/convention/convention.service'
 import { OrganizationService } from '../../services/organization/organization.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 
+/**
+ * Editing an attendee is for admins of the convention or its organization.
+ * Librarians can only read attendees (see AttendeeGuard).
+ */
 @Injectable()
 export class AttendeeWriteGuard implements CanActivate {
   ctx: Context;
@@ -51,7 +55,7 @@ export class AttendeeWriteGuard implements CanActivate {
     );
 
     const users = convention?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.librarian),
+      (u) => u.userId === user.id && u.admin,
     );
 
     if (users && users.length > 0) {
@@ -70,7 +74,7 @@ export class AttendeeWriteGuard implements CanActivate {
     }
 
     const orgUsers = organization?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.librarian),
+      (u) => u.userId === user.id && u.admin,
     );
 
     if (orgUsers && orgUsers.length > 0) {

@@ -80,7 +80,7 @@ describe('QrController', () => {
       });
       expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
         where: { id: 5, userId: null },
-        data: { user: { connect: { id: 9 } } },
+        data: { user: { connect: { id: 9 } }, checkedIn: true },
       });
       // Only the attendee flag is touched on update so existing staff roles survive.
       expect(
