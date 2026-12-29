@@ -241,4 +241,70 @@ describe('UserConventionPermissionsController', () => {
 
     expect(guards).toContain(ConventionAdminGuard);
   });
+
+  describe('getConventionUsers', () => {
+    it("returns the convention's permissions", async () => {
+      mockCtx.prisma.userConventionPermissions.findMany.mockResolvedValue([
+        { id: 1 },
+        { id: 2 },
+      ] as any);
+
+      await expect(controller.getConventionUsers('3')).resolves.toEqual([
+        { id: 1 },
+        { id: 2 },
+      ]);
+      expect(
+        mockCtx.prisma.userConventionPermissions.findMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { conventionId: 3 } }),
+      );
+    });
+
+    it('returns an empty list when there are none', async () => {
+      mockCtx.prisma.userConventionPermissions.findMany.mockResolvedValue(
+        null as any,
+      );
+
+      await expect(controller.getConventionUsers('3')).resolves.toEqual([]);
+    });
+  });
+
+  describe('getCurrentConvention', () => {
+    it('returns nothing without a signed-in user', async () => {
+      await expect(controller.getCurrentConvention({})).resolves.toEqual({
+        current: null,
+        conventions: [],
+      });
+      expect(
+        mockCtx.prisma.userConventionPermissions.findMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("resolves the signed-in user's convention", async () => {
+      const day = 24 * 60 * 60 * 1000;
+      mockCtx.prisma.userConventionPermissions.findMany.mockResolvedValue([
+        {
+          convention: {
+            id: 3,
+            organizationId: 1,
+            name: 'Con',
+            annual: '',
+            cancelled: false,
+            startDate: new Date(Date.now() - day),
+            endDate: new Date(Date.now() + day),
+          },
+        },
+      ] as any);
+
+      const result = await controller.getCurrentConvention({
+        user: { user: { id: 7 } },
+      });
+
+      expect(result.current).toEqual({ organizationId: 1, conventionId: 3 });
+      expect(result.conventions).toHaveLength(1);
+      expect(
+        mockCtx.prisma.userConventionPermissions.findMany,
+      ).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 7 } }));
+    });
+  });
 });

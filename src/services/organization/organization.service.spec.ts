@@ -143,4 +143,28 @@ describe('OrganizationService', () => {
       });
     });
   });
+
+  describe('when the database fails', () => {
+    it.each<[string, () => Promise<unknown>]>([
+      ['organization', () => service.organization({ id: 1 }, ctx)],
+      ['allOrganizations', () => service.allOrganizations(ctx)],
+      [
+        'organizationWithUsers',
+        () => service.organizationWithUsers({ id: 1 }, ctx),
+      ],
+      ['organizationByOwner', () => service.organizationByOwner(1, ctx)],
+      [
+        'organizationWithCollections',
+        () => service.organizationWithCollections({ id: 1 }, ctx),
+      ],
+      ['createOrganization', () => service.createOrganization('Org', 1, ctx)],
+    ])('%s passes the error on', async (_, call) => {
+      const error = new Error('db error');
+      mockCtx.prisma.organization.findUnique.mockRejectedValue(error);
+      mockCtx.prisma.organization.findMany.mockRejectedValue(error);
+      mockCtx.prisma.organization.create.mockRejectedValue(error);
+
+      await expect(call()).rejects.toBe(error);
+    });
+  });
 });
