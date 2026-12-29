@@ -71,7 +71,7 @@ model Attendee {
   pronouns            Pronouns?  @relation(fields: pronounsId, references: [id])
   pronounsId          Int?
   /// Whether the attendee has checked in / arrived at the convention. Set by
-  /// an admin, or by claiming the badge. Door prize draws need it.
+  /// an admin, at a kiosk, or by claiming the badge. Door prize draws need it.
   checkedIn           Boolean    @default(false)
   /// Whether the physical badge has been printed.
   printed             Boolean    @default(false)

@@ -207,8 +207,9 @@ All three resolve the org id from `params.id` → `params.orgId` → `body.organ
 | `ConventionReadGuard` | [convention/convention-read.guard.ts](src/guards/convention/convention-read.guard.ts) | Convention role `admin`/`librarian`/`attendee`, **or** org owner, **or** org `admin`/`librarian`. |
 | `ConventionWriteGuard` | [convention/convention-write.guard.ts](src/guards/convention/convention-write.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. The org fallback only checks `admin` (not `librarian`), so this guard is currently identical to `ConventionAdminGuard`. |
 | `ConventionAdminGuard` | [convention/convention-admin.guard.ts](src/guards/convention/convention-admin.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. Used for convention-management actions (update, attendee import/create, prize eligibility, badge-file export) and for running, redrawing and viewing Play & Win and door prize draws (`/api/draw`). |
+| `ConventionKioskGuard` | [convention/convention-kiosk.guard.ts](src/guards/convention/convention-kiosk.guard.ts) | Convention role `kiosk`/`admin`, **or** org owner, **or** org `kiosk`/`admin`. Used for attendees checking themselves in at a kiosk (`POST /con/:id/checkIn`). |
 
-All three resolve the convention id from `params.id` → `params.conId`.
+All four resolve the convention id from `params.id` → `params.conId`.
 
 ### Collection guards
 

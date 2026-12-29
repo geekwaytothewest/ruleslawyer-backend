@@ -31,6 +31,7 @@ import { ConventionEntity } from '../../common/entities/convention.entity';
 import { ConventionWithCollectionsEntity } from '../../common/entities/convention-with-collections.entity';
 import { ConventionWithTypeEntity } from '../../common/entities/convention-with-type.entity';
 import { AttendeeEntity } from '../../common/entities/attendee.entity';
+import { SuccessEntity } from '../../common/entities/success.entity';
 import { UserSummaryEntity } from '../../common/entities/user-summary.entity';
 import { CollectionEntity } from '../../common/entities/collection.entity';
 import { ConventionCollectionsEntity } from '../../common/entities/convention-collections.entity';
@@ -41,6 +42,7 @@ import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
+import { CheckInAttendeeDto } from './dto/check-in-attendee.dto';
 import { SetPrizeEligibilityDto } from './dto/set-prize-eligibility.dto';
 import { PaginatedAttendeesDto } from './dto/paginated-attendees.dto';
 import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
@@ -57,6 +59,7 @@ import { CollectionWriteGuard } from '../../guards/collection/collection-write.g
 import { CollectionService } from '../../services/collection/collection.service';
 import { User } from '../../modules/authz/user.decorator';
 import { ConventionAdminGuard } from '../../guards/convention/convention-admin.guard';
+import { ConventionKioskGuard } from '../../guards/convention/convention-kiosk.guard';
 import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
 import { UserService } from '../../services/user/user.service';
 import { UserConventionPermissionsService } from '../../services/user-convention-permissions/user-convention-permissions.service';
@@ -314,6 +317,53 @@ export class ConventionController {
   @Get(':id/userSearch')
   async searchUsers(@Query('search') search: string) {
     return this.userService.searchUsers(search, this.ctx);
+  }
+
+  // Lets an attendee check themselves in at a kiosk. It only sets the checkedIn
+  // flag: unlike a QR claim, it links no account, since the signed-in user is
+  // the kiosk. Checking in twice is fine. The response has no attendee details,
+  // and it isn't throttled like a QR claim because everyone at a kiosk shares
+  // one login.
+  @UseGuards(JwtAuthGuard, ConventionKioskGuard)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @HttpCode(200)
+  @ApiOkResponse({ type: SuccessEntity, description: 'Attendee checked in.' })
+  @ApiNotFoundResponse({
+    description: 'No attendee here has that name and badge number.',
+  })
+  @ApiConflictResponse({
+    description: 'The convention is not running right now.',
+  })
+  @Post(':id/checkIn')
+  async checkInAttendee(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() { name, badgeNumber }: CheckInAttendeeDto,
+  ): Promise<SuccessEntity> {
+    if (!(await this.conventionService.isRunning(id, this.ctx))) {
+      throw new ConflictException(
+        "Check-in is closed because this convention isn't running right now.",
+      );
+    }
+
+    const attendee = await this.attendeeService.attendeeBadgeLookup(
+      id,
+      name,
+      badgeNumber,
+      this.ctx,
+    );
+
+    if (!attendee) {
+      throw new NotFoundException(
+        'No attendee matches that name and badge number.',
+      );
+    }
+
+    await this.attendeeService.updateAttendee(
+      { where: { id: attendee.id }, data: { checkedIn: true } },
+      this.ctx,
+    );
+
+    return { success: true };
   }
 
   // Sets whether an attendee can win Play & Win draws. It has its own

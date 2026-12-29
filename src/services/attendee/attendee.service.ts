@@ -557,6 +557,22 @@ export class AttendeeService {
       : null;
   }
 
+  // For kiosk check-in, which has no QR code: badge numbers are only unique
+  // within a convention, so the lookup needs one. Names match as above.
+  async attendeeBadgeLookup(
+    conventionId: number,
+    badgeName: string,
+    badgeNumber: string,
+    ctx: Context,
+  ) {
+    const attendee = await ctx.prisma.attendee.findUnique({
+      where: { conventionId_badgeNumber: { conventionId, badgeNumber } },
+    });
+    return attendee && badgeNamesMatch(attendee.badgeName, badgeName)
+      ? attendee
+      : null;
+  }
+
   // A user's badges with the convention each is for (name only: the convention's
   // logo blobs stay out) and their pronouns, most recent convention first.
   async getByUserId(userId: number, ctx: Context) {

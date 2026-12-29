@@ -1,0 +1,22 @@
+meta {
+  name: Check In Attendee
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{apiUrl}}/con/{{id}}/checkIn
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+      "name": "Ada Lovelace",
+      "badgeNumber": "2610042"
+  }
+}
+
+vars:pre-request {
+  id: 1
+}

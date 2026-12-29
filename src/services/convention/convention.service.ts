@@ -88,6 +88,21 @@ export class ConventionService {
     }
   }
 
+  /** Whether the convention is on right now: started, not over or cancelled. */
+  async isRunning(id: number, ctx: Context): Promise<boolean> {
+    const now = new Date();
+    const running = await ctx.prisma.convention.findFirst({
+      where: {
+        id,
+        cancelled: false,
+        startDate: { lte: now },
+        endDate: { gte: now },
+      },
+      select: { id: true },
+    });
+    return running !== null;
+  }
+
   async conventionWithUsers(
     conventionWhereUniqueInput: Prisma.ConventionWhereUniqueInput,
     ctx: Context,
