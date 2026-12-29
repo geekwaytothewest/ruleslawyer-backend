@@ -40,6 +40,26 @@ model User {
   drawsRun                    Draw[]                        @relation("DrawnBy")
   /// Draws this user certified.
   drawsCertified              Draw[]                        @relation("CertifiedBy")
+  /// Browsers this user gets push notifications on.
+  pushSubscriptions           PushSubscription[]
+}
+
+/// A browser that a user turned push notifications on in. It belongs to
+/// whoever turned them on there last. Removed when they turn them off, or when
+/// the browser's push service says it is gone.
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  /// Where to send, at the browser vendor's push service. Unguessable, and all
+  /// it takes to reach the browser, so it is never logged or returned.
+  endpoint  String   @unique
+  /// The browser's keys, which messages are encrypted with.
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// A person registered for a specific convention. Each row is convention-scoped:

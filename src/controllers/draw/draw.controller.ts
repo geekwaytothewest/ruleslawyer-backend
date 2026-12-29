@@ -26,6 +26,7 @@ import { OrganizationAdminGuard } from '../../guards/organization/organization-a
 import { DrawService } from '../../services/draw/draw.service';
 import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
+import { PushService } from '../../services/push/push.service';
 import { CertifyDrawDto, DrawOptionsDto, RedrawDto } from './dto/draw.dto';
 
 // Play & Win and door prize draws. Admins of the convention or its organization may run and
@@ -42,6 +43,7 @@ export class DrawController {
 
   constructor(
     private readonly drawService: DrawService,
+    private readonly pushService: PushService,
     private readonly prismaService: PrismaService,
   ) {
     this.ctx = {
@@ -133,11 +135,17 @@ export class DrawController {
     @Body() { drawId }: CertifyDrawDto,
     @Req() request: any,
   ) {
-    return await this.drawService.certify(
+    const draw = await this.drawService.certify(
       { conventionId, collectionId },
       drawId,
       request.user.user.id,
       this.ctx,
     );
+
+    // In the background: the draw is final whether or not anyone is reached,
+    // and sending can take a while.
+    void this.pushService.notifyPrizeWinners(drawId, this.ctx);
+
+    return draw;
   }
 }

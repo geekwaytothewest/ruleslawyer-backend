@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { ConflictException, INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -8,6 +8,7 @@ import { OrganizationAdminGuard } from '../../guards/organization/organization-a
 import { DrawModule } from '../../modules/draw/draw.module';
 import { DrawService } from '../../services/draw/draw.service';
 import { PrismaService } from '../../services/prisma/prisma.service';
+import { PushService } from '../../services/push/push.service';
 import { DrawController } from './draw.controller';
 
 describe('DrawController', () => {
@@ -45,6 +46,7 @@ describe('DrawController', () => {
       redraw: jest.fn(),
       certify: jest.fn(),
     };
+    const push = { notifyPrizeWinners: jest.fn() };
     let app: INestApplication;
 
     beforeAll(async () => {
@@ -53,6 +55,7 @@ describe('DrawController', () => {
         controllers: [DrawController],
         providers: [
           { provide: DrawService, useValue: service },
+          { provide: PushService, useValue: push },
           { provide: PrismaService, useValue: prisma },
         ],
       })
@@ -78,6 +81,7 @@ describe('DrawController', () => {
       for (const method of Object.values(service)) {
         method.mockReset().mockResolvedValue({ id: 5 });
       }
+      push.notifyPrizeWinners.mockReset();
     });
 
     it('reads the summary options from the query', async () => {
@@ -183,6 +187,16 @@ describe('DrawController', () => {
         .send({ drawId: 4 })
         .expect(201, { id: 5 });
       expect(service.certify).toHaveBeenCalledWith(scope, 4, 9, ctx);
+      expect(push.notifyPrizeWinners).toHaveBeenCalledWith(4, ctx);
+    });
+
+    it('notifies nobody when certifying fails', async () => {
+      service.certify.mockRejectedValue(new ConflictException());
+      await request(app.getHttpServer())
+        .post(`${url}/certify`)
+        .send({ drawId: 4 })
+        .expect(409);
+      expect(push.notifyPrizeWinners).not.toHaveBeenCalled();
     });
 
     it('refuses to certify without saying which draw', async () => {
