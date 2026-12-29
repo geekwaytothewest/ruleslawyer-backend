@@ -148,7 +148,9 @@ Convention admins and organization admins can run, redraw and view drawings.
 4. Use **Download CSV** to review the winners, sorted by name. If something is
    wrong, fix it and **Redraw** with a reason. This picks all the winners again.
 5. Have an organization admin **Certify** the draw. This is final: the
-   collection can never be drawn again.
+   collection can never be drawn again. Winners with an account linked to their
+   badge see their prize under **Your Prizes** in the dashboard straight away, so
+   certify only when you're ready for them to know.
 6. Use **Print Labels** for the labels that go on the games, sorted by game. They
    fit Avery 6460 sheets and must be printed at 100% scale. Wait until the draw
    is certified, as a redraw makes printed labels wrong.

@@ -223,6 +223,33 @@ describe('UserController', () => {
     });
   });
 
+  describe('getPrizes', () => {
+    it("returns only certified wins on the user's badges", async () => {
+      const prizes = [{ id: 1 }] as any;
+      mockCtx.prisma.user.findUnique.mockResolvedValue({ id: 9 } as any);
+      mockCtx.prisma.drawWin.findMany.mockResolvedValue(prizes);
+
+      await expect(controller.getPrizes('9')).resolves.toBe(prizes);
+      expect(mockCtx.prisma.drawWin.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            attendee: { userId: 9 },
+            draw: { certifiedAt: { not: null }, voidedAt: null },
+          },
+        }),
+      );
+    });
+
+    it('throws NotFound when the user does not exist', async () => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(controller.getPrizes('404')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockCtx.prisma.drawWin.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('play entry', () => {
     const user = {
       id: 9,
