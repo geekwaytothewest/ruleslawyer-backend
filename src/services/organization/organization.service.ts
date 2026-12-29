@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Organization, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Context } from '../prisma/context';
@@ -86,6 +86,15 @@ export class OrganizationService {
         },
       });
     } catch (ex) {
+      // P2002: Organization.name is unique.
+      if (
+        ex instanceof Prisma.PrismaClientKnownRequestError &&
+        ex.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `An organization named "${name}" already exists.`,
+        );
+      }
       return Promise.reject(ex);
     }
   }
