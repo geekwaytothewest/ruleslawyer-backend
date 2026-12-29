@@ -316,8 +316,8 @@ export class ConventionController {
     return this.userService.searchUsers(search, this.ctx);
   }
 
-  // Sets whether an attendee can win Play & Win draws. Admin-only, so it has
-  // its own route: librarians may use PUT /attendee/:id, which rejects this.
+  // Sets whether an attendee can win Play & Win draws. It has its own
+  // route because PUT /attendee/:id rejects this flag.
   @UseGuards(JwtAuthGuard, ConventionAdminGuard)
   @UsePipes(
     new ValidationPipe({

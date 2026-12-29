@@ -76,6 +76,7 @@ export class AttendeeController {
       badgeNumber: data.badgeNumber,
       barcode: data.barcode,
       email: data.email === '' ? null : data.email,
+      checkedIn: data.checkedIn,
     };
 
     if (data.pronounsId !== undefined) {

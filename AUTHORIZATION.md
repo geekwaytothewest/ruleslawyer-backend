@@ -231,12 +231,14 @@ owner or org `admin`.
 
 `AttendeeGuard` ([attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts))
 loads an `Attendee` by `params.id`, then walks attendee → convention → org. It is
-used for the attendee read/update endpoints
+used for the attendee read endpoint; `AttendeeWriteGuard` does the same for the
+update endpoint, for admins only
 ([src/controllers/attendee/attendee.controller.ts](src/controllers/attendee/attendee.controller.ts)).
 
 | Guard | File | Allows when |
 |-------|------|-------------|
 | `AttendeeGuard` | [attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** the attendee themselves (`attendee.userId === user.id`); **or** convention `admin`/`librarian`; **or** org owner; **or** org `admin`/`librarian`. |
+| `AttendeeWriteGuard` | [attendee/attendee-write.guard.ts](src/guards/attendee/attendee-write.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** convention `admin`; **or** org owner; **or** org `admin`. Not librarians, nor the attendee themselves. Used for `PUT /attendee/:id`, including checking an attendee in. |
 
 Note: the attendee is loaded **before** the super-admin check, so a request for a
 non-existent attendee id is rejected (`false`) even for a super admin.

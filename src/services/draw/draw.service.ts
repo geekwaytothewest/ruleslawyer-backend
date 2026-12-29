@@ -23,7 +23,7 @@ export type DrawOptions = {
   /** PLAY_AND_WIN only: shortest and longest play that counts, in minutes. */
   minDuration?: number;
   maxDuration?: number;
-  /** DOOR_PRIZES only: enter just geek guides rather than every attendee. */
+  /** DOOR_PRIZES only: enter just geek guides rather than everyone checked in. */
   geekGuidesOnly?: boolean;
   /**
    * DOOR_PRIZES only: leave out attendees who have won a door prize from
@@ -503,8 +503,8 @@ export class DrawService {
   }
 
   /**
-   * The badges entered for door prizes: everyone at the convention who is
-   * eligible for prizes, or just the geek guides among them. A geek guide is a
+   * The badges entered for door prizes: every badge at the convention that is
+   * eligible for prizes and checked in, or just the geek guides among them. A geek guide is a
    * badge linked to an account with that role, at the convention or across its
    * organization. Spare badges are left out, as nobody holds them.
    */
@@ -515,6 +515,7 @@ export class DrawService {
     return {
       conventionId,
       eligibleForPrizes: true,
+      checkedIn: true,
       NOT: BLANK_BADGE_PREFIXES.map((prefix) => ({
         badgeName: { startsWith: prefix },
       })),

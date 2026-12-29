@@ -97,8 +97,8 @@ linking sets `Attendee.userId`.
    code is filled in from the URL.
 4. The frontend sends all three to `POST /qr`
    ([qr.controller.ts](../src/controllers/qr/qr.controller.ts)), which links the
-   attendee and grants the user the `attendee` role at that convention. Both
-   happen in one transaction, so a failed claim can be retried.
+   attendee, checks the badge in (`checkedIn`), and grants the user the `attendee`
+   role at that convention. This all happens in one transaction, so a failed claim can be retried.
 
 The code and badge number must match exactly. The badge name ignores letter
 case, extra spaces, and curly versus straight quotes
@@ -123,7 +123,8 @@ already have an account.
   account and grants the `attendee` role. `{ "userId": null }` unlinks it.
 
 Unlike a QR claim, this replaces any account already linked to the badge. It
-returns a 409 if the chosen user has a different badge at the convention.
+returns a 409 if the chosen user has a different badge at the convention. It
+also doesn't check the badge in; use **Checked in** on the same form for that.
 
 ### Transferred and lost badges
 

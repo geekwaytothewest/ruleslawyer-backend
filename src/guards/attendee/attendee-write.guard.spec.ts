@@ -79,29 +79,34 @@ describe('AttendeeWriteGuard', () => {
     ).resolves.toBe(false);
   });
 
-  it.each([
-    ['convention admin', { admin: true }],
-    ['convention librarian', { geekGuide: false, librarian: true }],
-  ])('allows a %s', async (_label, flags) => {
+  it('allows a convention admin', async () => {
     mockAttendee();
-    mockConventionUsers([{ userId: 2, ...flags }]);
+    mockConventionUsers([{ userId: 2, admin: true }]);
 
     await expect(
       guard.canActivate(contextFor({ id: 2, superAdmin: false })),
     ).resolves.toBe(true);
   });
 
-  it.each([
-    ['org admin', { admin: true }],
-    ['org librarian', { geekGuide: false, librarian: true }],
-  ])('allows an %s', async (_label, flags) => {
+  it('allows an org admin', async () => {
     mockAttendee();
     mockConventionUsers([]);
-    mockOrganization([{ userId: 2, ...flags }]);
+    mockOrganization([{ userId: 2, admin: true }]);
 
     await expect(
       guard.canActivate(contextFor({ id: 2, superAdmin: false })),
     ).resolves.toBe(true);
+  });
+
+  it('rejects a librarian of the convention and organization', async () => {
+    const librarian = { userId: 2, admin: false, librarian: true };
+    mockAttendee();
+    mockConventionUsers([librarian]);
+    mockOrganization([librarian]);
+
+    await expect(
+      guard.canActivate(contextFor({ id: 2, superAdmin: false })),
+    ).resolves.toBe(false);
   });
 
   it('allows the org owner', async () => {

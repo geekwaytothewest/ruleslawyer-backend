@@ -98,6 +98,10 @@ describe('DrawService', () => {
     });
     expect(data.wins.createMany.data).toHaveLength(2);
     expect(mockCtx.prisma.checkOut.findMany).not.toHaveBeenCalled();
+    // Only badges that are checked in.
+    expect(
+      mockCtx.prisma.attendee.findMany.mock.calls[0][0]?.where,
+    ).toMatchObject({ eligibleForPrizes: true, checkedIn: true });
     expect(
       mockCtx.prisma.attendee.findMany.mock.calls[0][0]?.where,
     ).not.toHaveProperty('user');

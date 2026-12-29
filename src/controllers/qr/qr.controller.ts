@@ -49,7 +49,7 @@ export class QrController {
   @ApiOperation({
     summary: 'Claim a badge for the logged-in user',
     description:
-      'Links the attendee matching the QR code, badge name, and badge number to the current user and grants them attendee access to that convention.',
+      'Links the attendee matching the QR code, badge name, and badge number to the current user checks the badge in, and grants them attendee access to that convention.',
   })
   @ApiCreatedResponse({
     type: SuccessEntity,
@@ -126,7 +126,8 @@ export class QrController {
         await this.attendeeService.updateAttendee(
           {
             where: { id: attendeeBadge.id, userId: null },
-            data: { user: { connect: { id: user.id } } },
+            // The code is on the badge, so whoever scans it has picked it up.
+            data: { user: { connect: { id: user.id } }, checkedIn: true },
           },
           txCtx,
         );
