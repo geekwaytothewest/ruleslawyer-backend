@@ -252,4 +252,197 @@ describe('DrawService', () => {
     );
     expect(mockCtx.prisma.draw.update).not.toHaveBeenCalled();
   });
+
+  it('certifies a draw once every win has been awarded', async () => {
+    mockCtx.prisma.draw.findFirst.mockResolvedValue({
+      id: 4,
+      conventionId: 1,
+      type: 'PLAY_AND_WIN',
+      certifiedAt: null,
+    } as any);
+    mockCtx.prisma.drawWin.count.mockResolvedValue(3);
+    mockCtx.prisma.$executeRaw.mockResolvedValue(3);
+    mockCtx.prisma.draw.update.mockResolvedValue({ id: 4 } as any);
+
+    await expect(service.certify(scope, 4, 9, ctx)).resolves.toEqual({ id: 4 });
+
+    expect(mockCtx.prisma.draw.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 4 },
+        data: { certifiedAt: expect.any(Date), certifiedById: 9 },
+      }),
+    );
+  });
+
+  it.each([
+    ['there is no draw', null],
+    ['it has been redrawn', { id: 5, conventionId: 1, certifiedAt: null }],
+  ])('refuses to certify or redraw when %s', async (_, active) => {
+    mockCtx.prisma.draw.findFirst.mockResolvedValue(active as any);
+
+    await expect(service.certify(scope, 4, 9, ctx)).rejects.toThrow(
+      'no such draw',
+    );
+    await expect(
+      service.redraw(scope, { drawId: 4, reason: 'why' }, {}, 9, ctx),
+    ).rejects.toThrow('no such draw');
+    expect(mockCtx.prisma.$executeRaw).not.toHaveBeenCalled();
+    expect(mockCtx.prisma.draw.update).not.toHaveBeenCalled();
+    expect(mockCtx.prisma.draw.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to touch a draw made at another convention', async () => {
+    mockCtx.prisma.draw.findFirst.mockResolvedValue({
+      id: 4,
+      conventionId: 3,
+      certifiedAt: null,
+    } as any);
+
+    await expect(service.certify(scope, 4, 9, ctx)).rejects.toThrow(
+      'at another convention',
+    );
+    expect(mockCtx.prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  describe('summary', () => {
+    const play = (
+      id: number,
+      gameId: number,
+      attendeeIds: number[],
+      checkIn: Date | null = new Date('2026-01-01T11:00:00Z'),
+    ) => ({
+      id,
+      checkOut: new Date('2026-01-01T10:00:00Z'),
+      checkIn,
+      copy: { gameId },
+      players: attendeeIds.map((attendeeId) => ({ attendeeId })),
+    });
+
+    /** Two copies of B and one of A, with badge 9 having already won. */
+    const mockCopies = () =>
+      mockCtx.prisma.copy.findMany
+        .mockResolvedValueOnce([
+          { id: 10, gameId: 2, game: { id: 2, name: 'B' } },
+          { id: 11, gameId: 2, game: { id: 2, name: 'B' } },
+          { id: 20, gameId: 1, game: { id: 1, name: 'A' } },
+        ] as any)
+        .mockResolvedValueOnce([{ winnerId: 9 }] as any);
+
+    it('counts the copies, plays and eligible players of each game', async () => {
+      mockCopies();
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([
+        play(1, 1, [7, 8]),
+        play(2, 1, [7]),
+        play(3, 2, [7, 9]),
+        // None of these count: only a past winner, no copies to win, still out.
+        play(4, 2, [9]),
+        play(5, 3, [8]),
+        play(6, 2, [8], null),
+      ] as any);
+
+      await expect(service.summary(scope, {}, ctx)).resolves.toEqual({
+        allowWinning: true,
+        playAndWinOpen: false,
+        copies: 3,
+        plays: 3,
+        eligiblePlayers: 2,
+        games: [
+          {
+            gameId: 1,
+            name: 'A',
+            copies: 1,
+            plays: 2,
+            eligiblePlayers: 2,
+            tooFewPlayers: false,
+          },
+          {
+            gameId: 2,
+            name: 'B',
+            copies: 2,
+            plays: 1,
+            eligiblePlayers: 1,
+            tooFewPlayers: true,
+          },
+        ],
+        uncertifiedDoorPrizes: [],
+      });
+    });
+
+    it('lists games nobody has played', async () => {
+      mockCopies();
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+      const summary = await service.summary(scope, {}, ctx);
+
+      expect(summary).toMatchObject({
+        plays: 0,
+        eligiblePlayers: 0,
+        games: [
+          { name: 'A', eligiblePlayers: 0, tooFewPlayers: true },
+          { name: 'B', eligiblePlayers: 0, tooFewPlayers: true },
+        ],
+      });
+    });
+
+    it('applies the duration limits', async () => {
+      mockCopies();
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([
+        play(1, 1, [7]),
+      ] as any);
+
+      await expect(
+        service.summary(scope, { maxDuration: 59 }, ctx),
+      ).resolves.toMatchObject({ plays: 0, eligiblePlayers: 0 });
+    });
+
+    it('counts badges for door prizes, and names uncertified ones', async () => {
+      mockCopies();
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([
+        { id: 7 },
+        { id: 8 },
+        { id: 9 },
+      ] as any);
+      mockCtx.prisma.draw.findMany.mockResolvedValue([
+        { collection: { name: 'Raffle' } },
+      ] as any);
+
+      await expect(
+        service.summary(scope, { type: 'DOOR_PRIZES' }, ctx),
+      ).resolves.toEqual({
+        allowWinning: true,
+        playAndWinOpen: false,
+        copies: 3,
+        plays: 0,
+        eligiblePlayers: 2,
+        games: [],
+        uncertifiedDoorPrizes: ['Raffle'],
+      });
+      expect(mockCtx.prisma.checkOut.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects options that make no sense together', async () => {
+      await expect(
+        service.summary(scope, { geekGuidesOnly: true }, ctx),
+      ).rejects.toThrow('door prizes only');
+    });
+  });
+
+  describe('draws', () => {
+    it("lists the collection's draws at the convention, newest first", async () => {
+      const draws = [{ id: 5 }, { id: 4 }];
+      mockCtx.prisma.draw.findMany.mockResolvedValue(draws as any);
+
+      await expect(service.draws(scope, ctx)).resolves.toBe(draws);
+      expect(mockCtx.prisma.draw.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: scope, orderBy: { id: 'desc' } }),
+      );
+    });
+
+    it('rejects a collection from another organization', async () => {
+      mockCollection({ collection: { organizationId: 3 } });
+
+      await expect(service.draws(scope, ctx)).rejects.toThrow('not found');
+      expect(mockCtx.prisma.draw.findMany).not.toHaveBeenCalled();
+    });
+  });
 });
