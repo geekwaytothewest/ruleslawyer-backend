@@ -67,6 +67,11 @@ the **access token** (the token the API receives):
 
 ```js
 exports.onExecutePostLogin = async (event, api) => {
+  if (!event.user.email || event.user.email_verified !== true) {
+    api.access.deny('email_not_verified: Please verify your email address ...');
+    return;
+  }
+
   api.accessToken.setCustomClaim('user_email', event.user.email);
   api.accessToken.setCustomClaim('user_name', event.user.name);
 };
@@ -81,6 +86,24 @@ succeeds but the API returns `401`, this Action is the first thing to check.
 > Auth0 normally requires namespaced (URL-style) custom claims; bare names like
 > `user_email` are accepted on **access tokens for a custom API** but would be
 > silently dropped from ID tokens. Keep them on the access token as shown.
+
+### Unverified emails
+
+The Action refuses to issue a token until the email is verified. The frontend
+recognises the `email_not_verified` prefix in its login callback and shows
+`/verify-email`, which lets the user continue to the page they wanted.
+
+To bring people back to the app from the emailed link, set **Redirect To** on the
+Verification Email (link) template (Branding > Email Templates) to:
+
+```text
+{{ application.callback_domain }}/verify-email
+```
+
+Auth0 adds `success` and `message` to that URL, and the page confirms the
+verification or explains that the link failed. `callback_domain` is the origin of
+the client's first allowed callback URL. The template can only be edited with an
+external email provider configured, and it isn't in `tenant.yaml`.
 
 ## 3. The application clients
 
