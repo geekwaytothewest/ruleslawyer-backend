@@ -64,7 +64,7 @@ export class PrizeEntryGuard implements CanActivate {
     const conUsers =
       convention?.users?.filter((u) => u.userId === user.id) ?? [];
 
-    if (conUsers.some((u) => u.admin || u.geekGuide || u.kiosk)) {
+    if (conUsers.some((u) => u.admin || u.librarian || u.kiosk)) {
       request.prizeEntryRole = 'staff' satisfies PrizeEntryRole;
       return true;
     }
@@ -84,7 +84,7 @@ export class PrizeEntryGuard implements CanActivate {
     }
 
     const orgUsers = organization?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.geekGuide || u.kiosk),
+      (u) => u.userId === user.id && (u.admin || u.librarian || u.kiosk),
     );
 
     if (orgUsers && orgUsers.length > 0) {

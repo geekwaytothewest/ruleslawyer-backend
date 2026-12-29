@@ -12,13 +12,12 @@ Built with [NestJS](https://nestjs.com/) (Fastify) + [Prisma](https://www.prisma
 
 ## Installation
 
-Clone the backend and both frontend repositories into the same parent directory. The `pnw-picker` (Play & Win prize-picker tool) is a standalone utility, not part of the Docker stack, but lives alongside the others:
+Clone the backend and both frontend repositories into the same parent directory. Prize drawings are now run from the dashboard, so you don't need the legacy `pnw-picker` tool that did this before (see [ON_SITE_SETUP.md](Documentation/ON_SITE_SETUP.md#prize-drawings)):
 
 ```bash
 git clone https://github.com/geekwaytothewest/ruleslawyer-backend.git
 git clone https://github.com/geekwaytothewest/frontends.git
 git clone https://github.com/geekwaytothewest/ruleslawyer-frontend.git
-git clone https://github.com/geekwaytothewest/pnw-picker.git
 ```
 
 Resulting layout:
@@ -27,7 +26,6 @@ Resulting layout:
 geekway/
 ├── ruleslawyer-backend/
 ├── ruleslawyer-frontend/
-├── pnw-picker/
 └── frontends/
     ├── board-game-admin/
     ├── librarian/
@@ -180,7 +178,7 @@ The rest of the documentation lives in [`Documentation/`](Documentation):
 | [TABLETOPEVENTS.md](Documentation/TABLETOPEVENTS.md) | The read-only Tabletop.Events (TTE) integration that pulls attendee/badge data for badge-barcode lookups. |
 | [ATTENDEE_BADGE_SETUP.md](Documentation/ATTENDEE_BADGE_SETUP.md) | How attendee badge barcodes tie attendees to checkouts, prize entries, and game sessions. |
 | [PHYSICAL_LIBRARY_SETUP.md](Documentation/PHYSICAL_LIBRARY_SETUP.md) | The barcode-based physical library model — Games (titles) vs. Copies (physical items). |
-| [ON_SITE_SETUP.md](Documentation/ON_SITE_SETUP.md) | Operational runbook for standing up the system at a convention: stations, pre-doors prep, and the Play & Win drawing. |
+| [ON_SITE_SETUP.md](Documentation/ON_SITE_SETUP.md) | Operational runbook for standing up the system at a convention: stations, pre-doors prep, and the Play and Win and door prize drawings. |
 | [LEGACY_CONTROLLER.md](Documentation/LEGACY_CONTROLLER.md) | The legacy admin/library controller — its root-mounted routes and older response envelope. |
 
 Architecture references also live in [`Documentation/`](Documentation): the entity-relationship diagram in [`Documentation/ERD/`](Documentation/ERD) and the system diagram ([`System Diagram.drawio.png`](Documentation/System%20Diagram.drawio.png)).

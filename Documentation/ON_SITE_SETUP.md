@@ -3,7 +3,7 @@
 This is the operational runbook for standing up the Rules Lawyer system at a
 convention (e.g. Geekway to the West). It covers the physical stations you need,
 how each one connects to the deployed backend, what to do before doors open,
-during the event, and the end-of-convention Play & Win drawing.
+during the event, and the prize drawings.
 
 It assumes the backend and frontends are already **deployed** to AWS (see
 [`../DEPLOYMENT.md`](../DEPLOYMENT.md)). On-site machines are just browsers and a
@@ -20,7 +20,7 @@ authenticates through Auth0. The pieces you interact with on the floor:
 | Library checkout   | Librarian frontend (`/legacy/librarian`) + scanner | Library attendants       |
 | Play & Win kiosk   | Play-prize-entry frontend (`/legacy/playandwin`) | Attendees (self-serve)   |
 | Admin station      | Board-game-admin frontend (`/legacy/admin`)     | Convention organizers    |
-| Drawing laptop     | `pnw-picker` (standalone Python/Gooey tool)    | Organizers, end of con   |
+| Prize drawings     | Rules Lawyer dashboard (`/`) + label printer   | Convention and organization admins |
 
 In production these frontends are served behind CloudFront at the convention's
 public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.md)
@@ -46,13 +46,14 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
 - A kiosk device running the **play-prize-entry** frontend (`/legacy/playandwin`).
   Geekway uses iPads in kiosk/guided-access mode.
 - These are self-serve: attendees record the games they've played so they're
-  eligible for the end-of-con Play & Win drawing.
+  eligible for the Play and Win drawing.
 - Lock the device to the single tab/URL so attendees can't navigate away.
 
 ### Admin station (at least one)
 
 - Any computer that can reach the **board-game-admin** frontend (`/legacy/admin`) and,
-  if you're running the drawing here, the `pnw-picker` tool.
+  if you're running the drawings here, the Rules Lawyer dashboard (`/`) and a
+  printer that takes US Letter label sheets.
 - Used to manage the convention, games/copies, attendees, and permissions.
 
 ## Prerequisites before the convention
@@ -100,35 +101,80 @@ For each browser-based station:
 
 - **Checkouts/check-ins** happen at the library stations via barcode scan.
 - **Play & Win entries** are recorded by attendees at the kiosks throughout the
-  event — this data is what the drawing consumes.
+  event — this data is what the Play and Win drawing uses.
 - **Admins** handle exceptions, attendee/permission issues, and data corrections
   from the admin station.
 
-## End-of-convention Play & Win drawing
+## Prize drawings
 
-The drawing is run with **`pnw-picker`**, a standalone tool (not part of the
-Docker stack) that pulls game copies and plays from the library API, filters to
-eligible plays, randomly selects winners per awardable copy, and produces winner
-lists and printable labels.
+Drawings are run from the **Rules Lawyer dashboard** (`ruleslawyer-frontend`).
+This replaces `pnw-picker`, which is now a legacy tool; see
+[Legacy: `pnw-picker`](#legacy-pnw-picker).
 
-High level:
+There are two types, and either way an attendee can win at most one copy per
+collection:
 
-1. Make sure all kiosk play entries are submitted and the backend is still up.
-2. On the drawing laptop, run `pnw-picker` (Gooey GUI or headless CLI) against
-   the API using its Auth0 machine-to-machine credentials.
-3. It writes winners, printable labels, and any unawarded games to its output
-   directory.
+- **Play and Win** — for each copy, picks a random play of its game, then a
+  random player from that play who wanted to win. Plays count for every copy of
+  the game in the collection.
+- **Door Prizes** — gives each copy to a random badge, from either all attendees
+  or geek guides only. It can also be limited to one door prize per attendee for
+  the whole convention.
 
-Setup, configuration (the `AUTH0_CLIENT_ID` / `AUTH0_CLIENT_SECRET` env vars),
-selection methods (`old_school` vs `standard`), and usage are documented in the
-`pnw-picker` repo's `README.md`. Do a dry run before the convention so the
-environment, credentials, and label printing are known-good.
+### Who can do what
+
+Convention admins and organization admins can run, redraw and view drawings.
+**Only organization admins can certify one**, so make sure one is available.
+
+### Before drawing
+
+1. The collection has winning enabled, is not archived, and is attached to the
+   convention.
+2. Staff, family and anyone else who can't win have **Eligible to win prizes**
+   turned off on their badge (open the attendee in the dashboard). This replaces
+   the ineligible-players file `pnw-picker` used.
+3. For Play and Win, all kiosk entries are submitted and the games are checked
+   back in, as a play only counts once its game is returned. Then turn off
+   **Play & Win open** on the convention. Door prizes can be drawn at any time.
+
+### Running a drawing
+
+1. Open the collection's games in the dashboard and choose **Draw** (the gift
+   icon) from the floating buttons.
+2. Pick the drawing type and its options. For Play and Win, you can set the
+   shortest and longest play that counts. Check the counts shown, including any
+   games with fewer eligible players than copies.
+3. Choose **Run Draw**. The winners are provisional.
+4. Use **Download CSV** to review the winners, sorted by name. If something is
+   wrong, fix it and **Redraw** with a reason. This picks all the winners again.
+5. Have an organization admin **Certify** the draw. This is final: the
+   collection can never be drawn again.
+6. Use **Print Labels** for the labels that go on the games, sorted by game. They
+   fit Avery 6460 sheets and must be printed at 100% scale. Wait until the draw
+   is certified, as a redraw makes printed labels wrong.
+
+A door prize drawing limited to one per attendee for the whole convention can't
+be run while another collection's door prizes there are drawn but not certified.
+The limit only applies to drawings that have it turned on, so turn it on for each
+one.
+
+Before the convention, print a page of labels on plain paper and hold it against
+a label sheet to check that they line up.
+
+### Legacy: `pnw-picker`
+
+`pnw-picker` is the standalone Python tool that drawings were run with before.
+It is superseded by the dashboard and shouldn't be used for new drawings. It
+doesn't record winners in Rules Lawyer, so never use both for one collection: the
+dashboard wouldn't know who had already won. Its repo's `README.md` still covers
+how it works.
 
 ## After the convention
 
-- Scale the backend ECS service back down once the drawing is complete and any
+- Scale the backend ECS service back down once the drawings are certified and any
   exports you need are saved (see `ruleslawyer-infra`).
-- Keep a copy of the drawing output (winners, labels, unawarded list).
+- Keep a copy of each drawing's winners (**Download CSV**). Certified winners also
+  stay in Rules Lawyer.
 
 ## Troubleshooting
 
@@ -139,7 +185,9 @@ environment, credentials, and label printing are known-good.
 | Scanner does nothing / wrong characters   | Scanner not in keyboard-emulation (HID) mode, or focus isn't in the scan field. |
 | Scan resolves to wrong/no game            | Game/copy not loaded for this convention, or physical barcode doesn't match the record. |
 | Kiosk navigated away from the entry app   | Re-enable guided/kiosk mode and lock to the single URL.                         |
-| `pnw-picker` returns no eligible plays    | Confirm kiosk entries were submitted and you're pointed at the right convention/API; review the eligibility filters in the `pnw-picker` README. |
+| No **Draw** button on a collection        | Winning isn't enabled on the collection, or the account isn't a convention or organization admin. |
+| Drawing shows no plays or few players     | Confirm kiosk entries were submitted, the games were checked back in, the right convention is selected, and the play length limits aren't too narrow. |
+| Can't certify a draw                      | Only organization admins can. If it says some wins are no longer valid, a winner or copy has changed since the draw; redraw it. |
 
 ## Related documentation
 
@@ -148,4 +196,5 @@ environment, credentials, and label printing are known-good.
 - [`../AUTHORIZATION.md`](../AUTHORIZATION.md) — auth flow and permission model.
 - `ruleslawyer-infra` — infrastructure, including convention-time backend scaling.
 - `frontends` repo — the three web apps and their build/runtime config.
-- `pnw-picker` repo — the Play & Win drawing tool.
+- `ruleslawyer-frontend` repo — the dashboard, where prize drawings are run.
+- `pnw-picker` repo — the legacy Play & Win drawing tool, superseded by the dashboard.

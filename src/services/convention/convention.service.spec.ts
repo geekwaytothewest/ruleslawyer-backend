@@ -169,6 +169,7 @@ describe('ConventionService', () => {
             conventionId: 1,
             admin: true,
             geekGuide: false,
+            librarian: false,
             attendee: false,
             userId: 1,
           },

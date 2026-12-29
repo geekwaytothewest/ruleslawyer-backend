@@ -62,7 +62,7 @@ export class OrganizationReadGuard implements CanActivate {
 
     if (
       org?.users?.filter(
-        (u) => u.userId === user.id && (u.admin || u.geekGuide || u.readOnly),
+        (u) => u.userId === user.id && (u.admin || u.librarian || u.readOnly),
       ).length > 0
     ) {
       return true;

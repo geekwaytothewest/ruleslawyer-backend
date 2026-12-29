@@ -16,6 +16,10 @@ export class AddUserToOrganizationDto {
 
   @ApiProperty()
   @IsBoolean()
+  librarian: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
   kiosk: boolean;
 
   @ApiProperty()

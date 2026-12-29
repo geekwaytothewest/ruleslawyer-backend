@@ -145,7 +145,8 @@ three boolean flags:
 | Flag        | Meaning |
 |-------------|---------|
 | `admin`     | Full control of the organization and everything under it. |
-| `geekGuide` | Operational role (read convention data, handle check-outs and checkin-ins of library games, and allows using the prize entries). |
+| `librarian` | Operational role (read convention data, handle check-outs and checkin-ins of library games, and allows using the prize entries). |
+| `geekGuide` | Marks a geek guide (volunteer). Grants no access; it only decides who is entered in door prize draws limited to geek guides. |
 | `readOnly`  | Read access to the organization and its collections. |
 
 Separately, `Organization.ownerId` points to the owning `User`. The owner is
@@ -159,7 +160,8 @@ boolean flags:
 | Flag        | Meaning |
 |-------------|---------|
 | `admin`     | Full control of the convention. |
-| `geekGuide` | Operational role within the convention. Same as the Organization role of the same name, but for a specific convention. |
+| `librarian` | Operational role within the convention. Same as the Organization role of the same name, but for a specific convention. |
+| `geekGuide` | Marks a geek guide at the convention. Same as the Organization flag of the same name; grants no access. |
 | `attendee`  | Limited access (read, prize entry). |
 
 `createConvention`
@@ -167,7 +169,7 @@ boolean flags:
 does **not** seed any `UserConventionPermissions` rows. A newly created
 convention has no explicit convention members; access is governed by the
 caller's organization role, since the convention guards fall back to org
-ownership / org `admin` / org `geekGuide` when no convention-level permission
+ownership / org `admin` / org `librarian` when no convention-level permission
 exists (see [ConventionReadGuard / ConventionWriteGuard](#convention-guards)).
 Convention-level permissions are granted explicitly afterward through the
 permission-management endpoints.
@@ -192,9 +194,9 @@ fallbacks like `conId`, `orgId`, `colId`, `copyId`, or the request body).
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `OrganizationReadGuard` | [organization/organization-read.guard.ts](src/guards/organization/organization-read.guard.ts) | Caller is org owner, or has org `admin`, `geekGuide`, or `readOnly`. |
-| `OrganizationWriteGuard` | [organization/organization-write.guard.ts](src/guards/organization/organization-write.guard.ts) | Caller is org owner, or has org `admin`. **Does not** accept `geekGuide` — the code only checks `admin`, so this guard is currently identical to `OrganizationAdminGuard`. |
-| `OrganizationAdminGuard` | [organization/organization-admin.guard.ts](src/guards/organization/organization-admin.guard.ts) | Caller is org owner, or has org `admin`. Used for org-management actions (creating conventions, convention types, collections, copies, importing/deleting collections). |
+| `OrganizationReadGuard` | [organization/organization-read.guard.ts](src/guards/organization/organization-read.guard.ts) | Caller is org owner, or has org `admin`, `librarian`, or `readOnly`. |
+| `OrganizationWriteGuard` | [organization/organization-write.guard.ts](src/guards/organization/organization-write.guard.ts) | Caller is org owner, or has org `admin`. **Does not** accept `librarian` — the code only checks `admin`, so this guard is currently identical to `OrganizationAdminGuard`. |
+| `OrganizationAdminGuard` | [organization/organization-admin.guard.ts](src/guards/organization/organization-admin.guard.ts) | Caller is org owner, or has org `admin`. Used for org-management actions (creating conventions, convention types, collections, copies, importing/deleting collections) and for certifying Play & Win and door prize draws (`/api/draw`), where it resolves the org from the convention in `params.conId`; convention admins can't certify. |
 
 All three resolve the org id from `params.id` → `params.orgId` → `body.organizationId`.
 
@@ -202,9 +204,9 @@ All three resolve the org id from `params.id` → `params.orgId` → `body.organ
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `ConventionReadGuard` | [convention/convention-read.guard.ts](src/guards/convention/convention-read.guard.ts) | Convention role `admin`/`geekGuide`/`attendee`, **or** org owner, **or** org `admin`/`geekGuide`. |
-| `ConventionWriteGuard` | [convention/convention-write.guard.ts](src/guards/convention/convention-write.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. The org fallback only checks `admin` (not `geekGuide`), so this guard is currently identical to `ConventionAdminGuard`. |
-| `ConventionAdminGuard` | [convention/convention-admin.guard.ts](src/guards/convention/convention-admin.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. Used for convention-management actions (update, attendee import/create, badge-file export). |
+| `ConventionReadGuard` | [convention/convention-read.guard.ts](src/guards/convention/convention-read.guard.ts) | Convention role `admin`/`librarian`/`attendee`, **or** org owner, **or** org `admin`/`librarian`. |
+| `ConventionWriteGuard` | [convention/convention-write.guard.ts](src/guards/convention/convention-write.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. The org fallback only checks `admin` (not `librarian`), so this guard is currently identical to `ConventionAdminGuard`. |
+| `ConventionAdminGuard` | [convention/convention-admin.guard.ts](src/guards/convention/convention-admin.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. Used for convention-management actions (update, attendee import/create, prize eligibility, badge-file export) and for running, redrawing and viewing Play & Win and door prize draws (`/api/draw`). |
 
 All three resolve the convention id from `params.id` → `params.conId`.
 
@@ -212,7 +214,7 @@ All three resolve the convention id from `params.id` → `params.conId`.
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `CollectionReadGuard` | [collection/collection-read.guard.ts](src/guards/collection/collection-read.guard.ts) | Collection is `public`; or it's attached to a convention the caller can see; or org owner / org `admin`/`geekGuide`/`readOnly`. Resolves the collection from `colId`, then `collId`, then `id`. On routes with an `:orgId`, rejects a collection that belongs to another organization. |
+| `CollectionReadGuard` | [collection/collection-read.guard.ts](src/guards/collection/collection-read.guard.ts) | Collection is `public`; or it's attached to a convention the caller can see; or org owner / org `admin`/`librarian`/`readOnly`. Resolves the collection from `colId`, then `collId`, then `id`. On routes with an `:orgId`, rejects a collection that belongs to another organization. |
 | `CollectionWriteGuard` | [collection/collection-write.guard.ts](src/guards/collection/collection-write.guard.ts) | Org owner or org `admin`. **Rejects if the collection is `archived`** (this check runs before the super-admin bypass, so archived collections are read-only for everyone). Resolves the collection from `colId`, then `collId`, then `id`. On routes with an `:orgId`, rejects a collection that belongs to another organization; this also runs before the super-admin bypass. |
 
 ### Resource guards (org-admin scoped)
@@ -234,20 +236,20 @@ used for the attendee read/update endpoints
 
 | Guard | File | Allows when |
 |-------|------|-------------|
-| `AttendeeGuard` | [attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** the attendee themselves (`attendee.userId === user.id`); **or** convention `admin`/`geekGuide`; **or** org owner; **or** org `admin`/`geekGuide`. |
+| `AttendeeGuard` | [attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** the attendee themselves (`attendee.userId === user.id`); **or** convention `admin`/`librarian`; **or** org owner; **or** org `admin`/`librarian`. |
 
 Note: the attendee is loaded **before** the super-admin check, so a request for a
 non-existent attendee id is rejected (`false`) even for a super admin.
 
-### Convention-operations guards (geek-guide scoped)
+### Convention-operations guards (librarian scoped)
 
 Used for floor operations during a convention. They verify the convention
 belongs to the org in the route, then check convention/org roles.
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `CheckOutGuard` | [check-out/check-out.guard.ts](src/guards/check-out/check-out.guard.ts) | Convention `admin`/`geekGuide`, or org owner, or org `admin`/`geekGuide`. Requires `orgId`/`id` + `conId`, and verifies the convention belongs to that org. |
-| `PrizeEntryGuard` | [prize-entry/prize-entry.guard.ts](src/guards/prize-entry/prize-entry.guard.ts) | Convention `admin`/`geekGuide`/`attendee`, or org owner, or org `admin`/`geekGuide`. |
+| `CheckOutGuard` | [check-out/check-out.guard.ts](src/guards/check-out/check-out.guard.ts) | Convention `admin`/`librarian`, or org owner, or org `admin`/`librarian`. Requires `orgId`/`id` + `conId`, and verifies the convention belongs to that org. |
+| `PrizeEntryGuard` | [prize-entry/prize-entry.guard.ts](src/guards/prize-entry/prize-entry.guard.ts) | Convention `admin`/`librarian`/`attendee`, or org owner, or org `admin`/`librarian`. |
 
 ### Permission-management guards
 

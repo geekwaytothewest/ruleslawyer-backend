@@ -67,7 +67,7 @@ describe('AttendeeGuard', () => {
     expect(authed).toBe(true);
   });
 
-  it('returns true when the user is a geek guide or admin on the convention', async () => {
+  it('returns true when the user is a librarian or admin on the convention', async () => {
     mockCtx.prisma.attendee.findUnique.mockResolvedValue({
       id: 1,
       conventionId: 10,
@@ -76,7 +76,7 @@ describe('AttendeeGuard', () => {
     mockCtx.prisma.convention.findUnique.mockResolvedValue({
       id: 10,
       organizationId: 20,
-      users: [{ userId: 7, admin: false, geekGuide: true }],
+      users: [{ userId: 7, admin: false, geekGuide: false, librarian: true }],
     } as any);
 
     const authed = await guard.canActivate(
@@ -110,7 +110,7 @@ describe('AttendeeGuard', () => {
     expect(authed).toBe(true);
   });
 
-  it('returns true when the user is an admin or geek guide on the organization', async () => {
+  it('returns true when the user is an admin or librarian on the organization', async () => {
     mockCtx.prisma.attendee.findUnique.mockResolvedValue({
       id: 1,
       conventionId: 10,
@@ -124,7 +124,7 @@ describe('AttendeeGuard', () => {
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 20,
       ownerId: 99,
-      users: [{ userId: 7, admin: true, geekGuide: false }],
+      users: [{ userId: 7, admin: true, geekGuide: false, librarian: false }],
     } as any);
 
     const authed = await guard.canActivate(
@@ -186,12 +186,12 @@ describe('AttendeeGuard', () => {
     mockCtx.prisma.convention.findUnique.mockResolvedValue({
       id: 10,
       organizationId: 20,
-      users: [{ userId: 8, admin: true, geekGuide: true }],
+      users: [{ userId: 8, admin: true, geekGuide: false, librarian: true }],
     } as any);
     mockCtx.prisma.organization.findUnique.mockResolvedValue({
       id: 20,
       ownerId: 99,
-      users: [{ userId: 8, admin: true, geekGuide: true }],
+      users: [{ userId: 8, admin: true, geekGuide: false, librarian: true }],
     } as any);
 
     const authed = await guard.canActivate(

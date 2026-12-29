@@ -105,6 +105,7 @@ export class UserOrganizationPermissionsController {
         },
         admin: permissionData.admin,
         geekGuide: permissionData.geekGuide,
+        librarian: permissionData.librarian,
         kiosk: permissionData.kiosk,
         readOnly: permissionData.readOnly,
       },
@@ -156,6 +157,7 @@ export class UserOrganizationPermissionsController {
       {
         admin: permissionData.admin,
         geekGuide: permissionData.geekGuide,
+        librarian: permissionData.librarian,
         kiosk: permissionData.kiosk,
         readOnly: permissionData.readOnly,
       },
@@ -177,6 +179,7 @@ export class UserOrganizationPermissionsController {
       {
         admin: body.admin,
         geekGuide: body.geekGuide,
+        librarian: body.librarian,
         kiosk: body.kiosk,
         readOnly: body.readOnly,
       },

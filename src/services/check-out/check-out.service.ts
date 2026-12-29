@@ -20,7 +20,7 @@ import { GameService } from '../game/game.service';
  *   and every player must belong to it.
  * - `attendeeUserId`: set when the caller's only authority is the `attendee`
  *   role. They may then only submit checkouts made on their own badge. Leave it
- *   undefined for staff (admin / geekGuide / kiosk / org owner / superAdmin).
+ *   undefined for staff (admin / librarian / kiosk / org owner / superAdmin).
  */
 export interface PrizeEntryScope {
   conventionId: number;

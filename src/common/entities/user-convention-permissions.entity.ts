@@ -7,8 +7,10 @@ export class UserConventionPermissionsEntity implements UserConventionPermission
   conventionId: number;
   /** Full administrative control of the convention. */
   admin: boolean;
-  /** "Geek Guide" role — staff/volunteer for this convention. */
+  /** Geek guide (volunteer) of this convention; grants no access. */
   geekGuide: boolean;
+  /** Staff access for running the library. */
+  librarian: boolean;
   /** Access to the convention's kiosk interface. */
   kiosk: boolean;
   /** Standard attendee-level access. */

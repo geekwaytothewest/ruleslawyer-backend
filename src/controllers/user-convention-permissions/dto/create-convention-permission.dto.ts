@@ -20,6 +20,10 @@ export class CreateConventionPermissionDto {
 
   @ApiProperty()
   @IsBoolean()
+  librarian: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
   kiosk: boolean;
 
   @ApiProperty()

@@ -144,7 +144,7 @@ describe('PrizeEntryGuard', () => {
       expect(await guard.canActivate(context)).toBeTruthy();
     });
 
-    it('should return true if user is an org geekGuide', async () => {
+    it('should return true if user is an org librarian', async () => {
       const context = createMock<ExecutionContext>({
         getArgByIndex: () => ({
           user: { user: { id: 8, superAdmin: false } },
@@ -157,7 +157,7 @@ describe('PrizeEntryGuard', () => {
         id: 1,
         ownerId: 1,
         name: 'Geekway to the Test',
-        users: [{ id: 1, userId: 8, geekGuide: true }],
+        users: [{ id: 1, userId: 8, geekGuide: false, librarian: true }],
       } as any);
 
       expect(await guard.canActivate(context)).toBeTruthy();
@@ -307,7 +307,7 @@ describe('PrizeEntryGuard', () => {
         ...convention,
         users: [{ id: 1, userId: 5, attendee: true }],
       });
-      org([{ id: 1, userId: 5, geekGuide: true }]);
+      org([{ id: 1, userId: 5, geekGuide: false, librarian: true }]);
 
       expect(await guard.canActivate(contextFor(request))).toBe(true);
       expect(request.prizeEntryRole).toBe('staff');

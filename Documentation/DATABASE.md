@@ -121,7 +121,8 @@ Role flags granting a User access within an Organization. One row per
 | userId | Int | → User |
 | organizationId | Int | → Organization |
 | admin | Boolean | full control of the organization |
-| geekGuide | Boolean | staff/volunteer role |
+| geekGuide | Boolean | geek guide (volunteer); grants no access |
+| librarian | Boolean | staff access for running the library |
 | readOnly | Boolean | view-only access |
 
 Unique: `(userId, organizationId)`.
@@ -135,7 +136,8 @@ Role flags granting a User access within a single Convention. One row per
 | userId | Int | → User |
 | conventionId | Int | → Convention |
 | admin | Boolean | full control of the convention |
-| geekGuide | Boolean | staff/volunteer role |
+| geekGuide | Boolean | geek guide (volunteer); grants no access |
+| librarian | Boolean | staff access for running the library |
 | attendee | Boolean | standard attendee-level access |
 
 Unique: `(userId, conventionId)`.

@@ -41,6 +41,7 @@ import { CreateAttendeeDto } from './dto/create-attendee.dto';
 import { TransferBadgeDto } from './dto/transfer-badge.dto';
 import { ReplaceBadgeDto } from './dto/replace-badge.dto';
 import { LinkAttendeeUserDto } from './dto/link-attendee-user.dto';
+import { SetPrizeEligibilityDto } from './dto/set-prize-eligibility.dto';
 import { PaginatedAttendeesDto } from './dto/paginated-attendees.dto';
 import { CreateCollectionDto } from '../collection/dto/create-collection.dto';
 import { ConventionService } from '../../services/convention/convention.service';
@@ -313,6 +314,42 @@ export class ConventionController {
   @Get(':id/userSearch')
   async searchUsers(@Query('search') search: string) {
     return this.userService.searchUsers(search, this.ctx);
+  }
+
+  // Sets whether an attendee can win Play & Win draws. Admin-only, so it has
+  // its own route: librarians may use PUT /attendee/:id, which rejects this.
+  @UseGuards(JwtAuthGuard, ConventionAdminGuard)
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
+  @ApiOkResponse({ type: AttendeeEntity })
+  @ApiNotFoundResponse({
+    description: 'No attendee with that id at this convention.',
+  })
+  @Put(':id/attendee/:attendeeId/prizeEligibility')
+  async setPrizeEligibility(
+    @Param('id') id: string,
+    @Param('attendeeId', ParseIntPipe) attendeeId: number,
+    @Body() { eligibleForPrizes }: SetPrizeEligibilityDto,
+  ) {
+    const attendee = await this.attendeeService.attendee(
+      { id: attendeeId },
+      this.ctx,
+    );
+
+    // The guard vouched only for the convention in the path.
+    if (!attendee || attendee.conventionId !== Number(id)) {
+      throw new NotFoundException('attendee not found');
+    }
+
+    return this.attendeeService.updateAttendee(
+      { where: { id: attendee.id }, data: { eligibleForPrizes } },
+      this.ctx,
+    );
   }
 
   // Links an app account to one of the convention's attendees, or unlinks it.

@@ -5,7 +5,7 @@ import { ConventionService } from '../../services/convention/convention.service'
 import { OrganizationService } from '../../services/organization/organization.service';
 
 /**
- * Staff (admin / geekGuide) access to check-out and check-in routes.
+ * Staff (admin / librarian) access to check-out and check-in routes.
  *
  * Every route carries an org (`:id` or `:orgId`) and a convention (`:conId`);
  * the convention must belong to the org and the caller must be staff there.
@@ -97,7 +97,7 @@ export class CheckOutGuard implements CanActivate {
     }
 
     const users = convention?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.geekGuide),
+      (u) => u.userId === user.id && (u.admin || u.librarian),
     );
 
     if (users && users.length > 0) {
@@ -116,7 +116,7 @@ export class CheckOutGuard implements CanActivate {
     }
 
     const orgUsers = organization?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.geekGuide),
+      (u) => u.userId === user.id && (u.admin || u.librarian),
     );
 
     if (orgUsers && orgUsers.length > 0) {

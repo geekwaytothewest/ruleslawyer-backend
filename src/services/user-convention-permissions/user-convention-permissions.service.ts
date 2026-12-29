@@ -186,7 +186,7 @@ export class UserConventionPermissionsService {
    * Grant permission flags to a user for a convention, creating their
    * permissions row if they don't have one yet. Only the flags passed in are
    * changed on an existing row, so granting `attendee` to a user who is already
-   * a geek guide/admin/kiosk keeps those roles. Missing flags default to false
+   * a geek guide/librarian/admin/kiosk keeps those roles. Missing flags default to false
    * on create. Keyed on the @@unique([userId, conventionId]) constraint.
    */
   async upsertPermissions(
@@ -195,7 +195,7 @@ export class UserConventionPermissionsService {
     permissions: Partial<
       Pick<
         UserConventionPermissions,
-        'admin' | 'geekGuide' | 'kiosk' | 'attendee'
+        'admin' | 'geekGuide' | 'librarian' | 'kiosk' | 'attendee'
       >
     >,
     ctx: Context,
@@ -210,6 +210,7 @@ export class UserConventionPermissionsService {
           convention: { connect: { id: conventionId } },
           admin: false,
           geekGuide: false,
+          librarian: false,
           kiosk: false,
           attendee: false,
           ...permissions,

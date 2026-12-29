@@ -522,7 +522,36 @@ describe('AttendeeService', () => {
         where: { attendeeId: oldBadge.id },
         data: { attendeeId: blankBadge.id },
       });
+      // So do wins in draws that aren't certified yet.
+      expect(mockCtx.prisma.drawWin.updateMany).toHaveBeenCalledWith({
+        where: { attendeeId: oldBadge.id },
+        data: { attendeeId: blankBadge.id },
+      });
     });
+
+    it.each([true, false])(
+      'moves eligibleForPrizes=%s onto the new badge',
+      async (eligibleForPrizes) => {
+        runTransaction();
+        mockCtx.prisma.attendee.findUnique
+          .mockResolvedValueOnce({ ...oldBadge, eligibleForPrizes } as any)
+          .mockResolvedValueOnce({
+            ...blankBadge,
+            eligibleForPrizes: !eligibleForPrizes,
+          } as any);
+
+        await service.replaceBadge(
+          1,
+          { fromBadgeNumber: '1', toBadgeNumber: '2' },
+          ctx,
+        );
+
+        const [oldUpdate, newUpdate] =
+          mockCtx.prisma.attendee.update.mock.calls.map(([args]) => args.data);
+        expect(oldUpdate.eligibleForPrizes).toBe(false);
+        expect(newUpdate.eligibleForPrizes).toBe(eligibleForPrizes);
+      },
+    );
 
     it('disconnects the user on the new badge when the old badge had no account', async () => {
       runTransaction();
