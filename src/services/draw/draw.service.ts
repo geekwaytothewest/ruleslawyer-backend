@@ -47,7 +47,14 @@ const drawInclude = {
           game: { select: { id: true, name: true } },
         },
       },
-      attendee: { select: { id: true, badgeName: true, badgeNumber: true } },
+      attendee: {
+        select: {
+          id: true,
+          badgeName: true,
+          badgeLastName: true,
+          badgeNumber: true,
+        },
+      },
       checkOut: { select: { id: true, checkOut: true, checkIn: true } },
     },
     orderBy: { copy: { game: { name: 'asc' } } },
