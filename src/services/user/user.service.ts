@@ -168,6 +168,40 @@ export class UserService {
     }
   }
 
+  // What the user's badges have won, most recently certified draw first. Wins
+  // are provisional until their draw is certified, so the others are left out:
+  // a redraw could still take them away.
+  async getPrizes(userId: number, ctx: Context) {
+    return await ctx.prisma.drawWin.findMany({
+      where: {
+        attendee: { userId: userId },
+        draw: { certifiedAt: { not: null }, voidedAt: null },
+      },
+      orderBy: [
+        { draw: { certifiedAt: 'desc' } },
+        { copy: { game: { name: 'asc' } } },
+      ],
+      select: {
+        id: true,
+        draw: { select: { type: true, certifiedAt: true } },
+        copy: {
+          select: {
+            id: true,
+            barcodeLabel: true,
+            game: true,
+            collection: { select: { id: true, name: true } },
+          },
+        },
+        attendee: {
+          select: {
+            badgeNumber: true,
+            convention: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+  }
+
   // One of the user's own checkouts, for entering or editing a play: its copy,
   // game and collection (allowWinning), the user's badge on it with its
   // convention, and the players already entered (none until it's submitted).

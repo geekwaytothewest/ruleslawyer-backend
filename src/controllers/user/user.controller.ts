@@ -25,6 +25,7 @@ import { User as UserModel } from '@prisma/client';
 import { UserEntity } from '../../common/entities/user.entity';
 import { AttendeeWithConventionEntity } from '../../common/entities/attendee-with-convention.entity';
 import { CheckOutsAndPlaysEntity } from '../../common/entities/check-outs-and-plays.entity';
+import { PrizeEntity } from '../../common/entities/prize.entity';
 import {
   PlayEntryCheckOutEntity,
   PlayerSearchAttendeeEntity,
@@ -195,6 +196,20 @@ export class UserController {
     }
 
     return this.userService.getCheckOutsAndPlays(user.id, this.ctx);
+  }
+
+  @UseGuards(JwtAuthGuard, UserGuard)
+  @ApiOkResponse({
+    type: PrizeEntity,
+    isArray: true,
+    description:
+      "The copies the user's badges have won in certified draws, most recently certified first, each with its game, collection and convention; empty if there are none. Wins in a draw that isn't certified are never included.",
+  })
+  @ApiNotFoundResponse({ description: 'No user with that id or email.' })
+  @Get(':id/prizes')
+  async getPrizes(@Param('id') id: string): Promise<PrizeEntity[]> {
+    const user = await this.findUser(id);
+    return this.userService.getPrizes(user.id, this.ctx);
   }
 
   @UseGuards(JwtAuthGuard, UserGuard)
