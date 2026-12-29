@@ -19,7 +19,7 @@ authenticates through Auth0. The pieces you interact with on the floor:
 | ------------------ | ---------------------------------------------- | ------------------------ |
 | Library checkout   | Librarian frontend (`/legacy/librarian`) + scanner | Library attendants       |
 | Play & Win kiosk   | Play-prize-entry frontend (`/legacy/playandwin`) | Attendees (self-serve)   |
-| Admin station      | Board-game-admin frontend (`/legacy/admin`)     | Convention organizers    |
+| Admin station      | Board-game-admin frontend (`/legacy/admin`) + Rules Lawyer dashboard (`/`)    | Convention admins    |
 | Prize drawings     | Rules Lawyer dashboard (`/`) + label printer   | Convention and organization admins |
 
 In production these frontends are served behind CloudFront at the convention's
@@ -51,9 +51,10 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
 
 ### Admin station (at least one)
 
-- Any computer that can reach the **board-game-admin** frontend (`/legacy/admin`) and,
-  if you're running the drawings here, the Rules Lawyer dashboard (`/`) and a
-  printer that takes US Letter label sheets.
+- Any computer that can reach the **board-game-admin** frontend
+  (`/legacy/admin`) and the **Rules Lawyer dashboard** (`/`).
+- If you're running the drawings here, a printer that takes US Letter label
+  sheets.
 - Used to manage the convention, games/copies, attendees, and permissions.
 
 ## Prerequisites before the convention
@@ -118,8 +119,8 @@ collection:
   random player from that play who wanted to win. Plays count for every copy of
   the game in the collection.
 - **Door Prizes** — gives each copy to a random **checked-in** badge, from
-  either all of them or geek guides only. It can also be limited to one door prize per attendee for
-  the whole convention.
+  either all of them or geek guides only. It can also be limited to one door
+  prize per attendee for the whole convention.
 
 ### Who can do what
 
@@ -139,8 +140,8 @@ Convention admins and organization admins can run, redraw and view drawings.
 4. For door prizes, attendees are checked in, as other badges aren't entered.
    Claiming a badge by scanning its QR code checks it in. For anyone without an
    app account, including children under 13, a convention or organization admin
-   turns on **Checked in** on their badge (open the attendee in the dashboard). They won't see a prize in the app,
-   so tell them if they win.
+   turns on **Checked in** on their badge (open the attendee in the dashboard).
+   They won't see a prize in the app, so tell them if they win.
 
 ### Running a drawing
 
