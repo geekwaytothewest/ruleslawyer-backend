@@ -22,6 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ConventionTypeModule } from './modules/convention-type/convention-type.module';
 import { DrawModule } from './modules/draw/draw.module';
+import { PushModule } from './modules/push/push.module';
 import { QrModule } from './modules/qr/qr.module';
 import { RateLimitModule } from './modules/rate-limit/rate-limit.module';
 
@@ -82,6 +83,10 @@ const routes = [
     path: '/api/draw',
     module: DrawModule,
   },
+  {
+    path: '/api/push',
+    module: PushModule,
+  },
 ];
 
 @Module({
@@ -104,6 +109,7 @@ const routes = [
     ConventionTypeModule,
     QrModule,
     DrawModule,
+    PushModule,
     ClsModule.forRoot({
       global: true,
       middleware: {
