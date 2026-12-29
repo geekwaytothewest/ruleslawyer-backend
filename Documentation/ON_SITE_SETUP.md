@@ -145,7 +145,7 @@ Convention admins and organization admins can run, redraw and view drawings.
    shortest and longest play that counts. Check the counts shown, including any
    games with fewer eligible players than copies.
 3. Choose **Run Draw**. The winners are provisional.
-4. Use **Download CSV** to review the winners, sorted by name. If something is
+4. Use **Download CSV** to review the winners, sorted by last name. If something is
    wrong, fix it and **Redraw** with a reason. This picks all the winners again.
 5. Have an organization admin **Certify** the draw. This is final: the
    collection can never be drawn again. Winners with an account linked to their
