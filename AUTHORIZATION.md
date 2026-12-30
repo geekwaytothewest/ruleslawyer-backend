@@ -80,6 +80,13 @@ is stored as `User.auth0Sub`. In `validate()`, a token missing `sub` or
 > `SUPER_ADMIN_EMAILS` environment variable — was considered and deliberately
 > deferred; the count-based rule is the current behavior.
 
+The strategy then saves `user_name`, `user_email` and `user_username` to the
+account's `name`, `email` and `username` where they differ, so Auth0 is the
+source for all three. Missing or empty claims change nothing. An email or
+username another account already holds is skipped with a warning; the other
+fields are still saved and the sign-in continues. Machine-to-machine tokens
+don't sync.
+
 The resolved DB user is attached to the token payload as `payload.user`, and the
 whole payload becomes `request.user`. So inside guards the DB user is reached
 via `request.user.user` (note the double `.user`).

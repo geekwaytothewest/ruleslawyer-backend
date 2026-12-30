@@ -70,9 +70,9 @@ is scoped through the permission join tables rather than a single global role
 | Field | Type | Notes |
 |---|---|---|
 | id | Int | PK |
-| email | String | unique |
-| name | String? | |
-| username | String? | unique |
+| email | String | unique; synced from Auth0 at sign-in |
+| name | String? | synced from Auth0 at sign-in |
+| username | String? | unique; synced from Auth0 at sign-in |
 | superAdmin | Boolean | platform-wide admin, bypasses scoped checks (default `false`) |
 | pronounsId | Int? | → Pronouns |
 | organizations | Organization[] | organizations this user owns |

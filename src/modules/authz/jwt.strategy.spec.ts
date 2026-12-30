@@ -4,6 +4,7 @@ import { JwtStrategy, parseM2mClientUsers } from './jwt.strategy';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { UserService } from '../../services/user/user.service';
 import { UnauthorizedException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
@@ -57,9 +58,11 @@ describe('JwtStrategy', () => {
       expect(mockCtx.prisma.user.findUnique).not.toHaveBeenCalled();
     });
 
-    it('signs in the account bound to the sub, whatever its email', async () => {
+    it('finds the account by sub, whatever its email, and saves the new one', async () => {
       const user = account({ email: 'old@geekway.com' });
       mockCtx.prisma.user.findUnique.mockResolvedValue(user);
+      const updated = account();
+      mockCtx.prisma.user.update.mockResolvedValue(updated);
 
       const payload = await strategy.validate(token());
 
@@ -67,7 +70,12 @@ describe('JwtStrategy', () => {
       expect(mockCtx.prisma.user.findUnique).toHaveBeenCalledWith({
         where: { auth0Sub: SUB },
       });
-      expect(payload.user).toBe(user);
+      expect(mockCtx.prisma.user.update).toHaveBeenCalledTimes(1);
+      expect(mockCtx.prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { email: EMAIL },
+      });
+      expect(payload.user).toBe(updated);
       expect(mockCtx.prisma.user.updateMany).not.toHaveBeenCalled();
       expect(mockCtx.prisma.user.create).not.toHaveBeenCalled();
     });
@@ -179,6 +187,91 @@ describe('JwtStrategy', () => {
       mockCtx.prisma.user.create.mockRejectedValue(new Error('db down'));
 
       await expect(strategy.validate(token())).rejects.toThrow('db down');
+    });
+
+    describe('profile sync', () => {
+      const taken = () =>
+        new Prisma.PrismaClientKnownRequestError('taken', {
+          code: 'P2002',
+          clientVersion: 'test',
+        });
+      // Behaves like the row: updates merge, except fields listed as taken.
+      const stored = (row: any, takenFields: string[] = []) => {
+        mockCtx.prisma.user.findUnique.mockResolvedValue(row);
+        mockCtx.prisma.user.update.mockImplementation((({ data }: any) => {
+          if (Object.keys(data).some((k) => takenFields.includes(k))) {
+            return Promise.reject(taken());
+          }
+          row = { ...row, ...data };
+          return Promise.resolve(row);
+        }) as any);
+      };
+      const old = () =>
+        account({
+          auth0Sub: SUB,
+          name: null,
+          email: 'old@geekway.com',
+          username: null,
+        });
+
+      it('saves a changed name, email and username', async () => {
+        stored(old());
+
+        const payload = await strategy.validate(
+          token({ user_username: 'peach' }),
+        );
+
+        expect(payload.user).toMatchObject({
+          id: 1,
+          name: 'Test User',
+          email: EMAIL,
+          username: 'peach',
+        });
+      });
+
+      it('writes nothing when all three match', async () => {
+        stored(account({ auth0Sub: SUB }));
+
+        await strategy.validate(token({ user_username: 'testuser' }));
+
+        expect(mockCtx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it.each([undefined, null, ''])(
+        'keeps the stored name and username when the claims are %p',
+        async (claim) => {
+          stored(account({ auth0Sub: SUB }));
+
+          await strategy.validate(
+            token({ user_name: claim, user_username: claim }),
+          );
+
+          expect(mockCtx.prisma.user.update).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([
+        ['email', { name: 'Test User', username: 'peach' }],
+        ['username', { name: 'Test User', email: EMAIL }],
+      ])(
+        'signs in and saves the rest when another account has the %s',
+        async (field, saved) => {
+          stored(old(), [field]);
+
+          const payload = await strategy.validate(
+            token({ user_username: 'peach' }),
+          );
+
+          expect(payload.user).toEqual({ ...old(), ...saved });
+        },
+      );
+
+      it('rethrows other save errors', async () => {
+        stored(old());
+        mockCtx.prisma.user.update.mockRejectedValue(new Error('db down'));
+
+        await expect(strategy.validate(token())).rejects.toThrow('db down');
+      });
     });
 
     // Guards treat m2mClientId as "app client"; a person's token must not be
