@@ -258,6 +258,7 @@ describe('UserService', () => {
           attendee: { select: { convention } },
           checkOut: {
             include: {
+              attendee: { select: { id: true, badgeName: true } },
               copy: { include: { game: true, collection: true } },
               players: {
                 orderBy: { id: 'asc' },
@@ -271,8 +272,8 @@ describe('UserService', () => {
       });
     });
 
-    it("selects only each other player's id and badge name", async () => {
-      // Other players are other people's attendee records: legal name, email,
+    it("selects only the borrower's and each other player's id and badge name", async () => {
+      // The borrower and other players are other people's attendee records: legal name, email,
       // barcode and badge number must never come back to the requesting user.
       mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
       mockCtx.prisma.player.findMany.mockResolvedValue([]);
@@ -281,6 +282,9 @@ describe('UserService', () => {
 
       const args = mockCtx.prisma.player.findMany.mock.calls[0][0] as any;
       expect(args.include.checkOut.include.players.include.attendee).toEqual({
+        select: { id: true, badgeName: true },
+      });
+      expect(args.include.checkOut.include.attendee).toEqual({
         select: { id: true, badgeName: true },
       });
     });

@@ -25,7 +25,7 @@ export class CheckOutWithCopyEntity extends CheckOutEntity {
   copy: CopyWithGameAndCollectionEntity | null;
 }
 
-// The only attendee fields exposed for a play's other players: these are other
+// The only attendee fields exposed for a play's borrower and players: these are other
 // people's attendee records, so legal name, email, barcode, etc. stay out.
 export class PlayerAttendeeEntity {
   id: number;
@@ -38,8 +38,12 @@ export class PlayerWithAttendeeEntity extends PlayerEntity {
   attendee: PlayerAttendeeEntity;
 }
 
-// A play's session: the checkout, its copy and game, and every player recorded.
+// A play's session: the checkout, who checked it out, its copy and game, and
+// every player recorded. The borrower need not be one of the players.
 export class CheckOutWithCopyAndPlayersEntity extends CheckOutWithCopyEntity {
+  @ApiProperty({ type: () => PlayerAttendeeEntity })
+  attendee: PlayerAttendeeEntity;
+
   @ApiProperty({ type: () => PlayerWithAttendeeEntity, isArray: true })
   players: PlayerWithAttendeeEntity[];
 }
