@@ -10,16 +10,6 @@ const Trim = () =>
 /** Body of `POST /con/:id/checkIn`, as typed by an attendee at a kiosk. */
 export class CheckInAttendeeDto {
   @ApiProperty({
-    description:
-      'Name as printed on the badge (case and extra spaces are ignored)',
-    example: 'Ada Lovelace',
-  })
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @ApiProperty({
     description: 'Full badge number, as stored',
     example: '2610042',
   })

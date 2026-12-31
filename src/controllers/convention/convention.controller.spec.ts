@@ -728,7 +728,7 @@ describe('ConventionController', () => {
   });
 
   describe('checkInAttendee', () => {
-    const body = { name: 'ada  lovelace', badgeNumber: '42' };
+    const body = { badgeNumber: '42' };
 
     beforeEach(() => {
       mockCtx.prisma.convention.findFirst.mockResolvedValue({ id: 3 } as any);
@@ -764,6 +764,7 @@ describe('ConventionController', () => {
 
         await expect(controller.checkInAttendee(3, body)).resolves.toEqual({
           success: true,
+          badgeName: 'Ada Lovelace',
         });
         expect(mockCtx.prisma.attendee.findUnique).toHaveBeenCalledWith({
           where: {
@@ -779,7 +780,10 @@ describe('ConventionController', () => {
 
     it.each([
       ['the badge number is unknown', null],
-      ['the name is different', { id: 5, badgeName: 'Grace Hopper' }],
+      [
+        'the badge was lost and replaced',
+        { id: 5, badgeName: 'Ada Lovelace (Lost Badge)', lostBadge: true },
+      ],
     ])('responds NotFound when %s', async (_, attendee) => {
       mockCtx.prisma.attendee.findUnique.mockResolvedValue(attendee as any);
 
@@ -795,20 +799,18 @@ describe('ConventionController', () => {
         { type: 'body', metatype: CheckInAttendeeDto },
       );
 
-    it('trims the fields', async () => {
-      await expect(
-        validate({ name: ' Ada ', badgeNumber: ' 42 ' }),
-      ).resolves.toEqual({ name: 'Ada', badgeNumber: '42' });
+    it('trims the badge number', async () => {
+      await expect(validate({ badgeNumber: ' 42 ' })).resolves.toEqual({
+        badgeNumber: '42',
+      });
     });
 
-    it.each([
-      {},
-      { name: 'Ada' },
-      { name: '  ', badgeNumber: '42' },
-      { name: 'Ada', badgeNumber: 42 },
-    ])('rejects the body %j', async (value) => {
-      await expect(validate(value)).rejects.toThrow();
-    });
+    it.each([{}, { badgeNumber: '  ' }, { badgeNumber: 42 }])(
+      'rejects the body %j',
+      async (value) => {
+        await expect(validate(value)).rejects.toThrow();
+      },
+    );
 
     it('needs the kiosk guard', () => {
       expect(

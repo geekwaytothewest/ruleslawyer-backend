@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { AttendeeService } from './attendee.service';
@@ -599,11 +600,11 @@ describe('AttendeeService', () => {
       expect(newUpdate.data.pronouns).toEqual({ disconnect: true });
     });
 
-    it('accepts a "Blank Vendor" badge as a replacement target', async () => {
+    it('accepts a replacement badge whatever its name', async () => {
       runTransaction();
       mockCtx.prisma.attendee.findUnique
         .mockResolvedValueOnce(oldBadge as any)
-        .mockResolvedValueOnce({ id: 2, badgeName: 'Blank Vendor 2' } as any);
+        .mockResolvedValueOnce({ id: 2, badgeName: 'Spare 2' } as any);
       mockCtx.prisma.attendee.update.mockResolvedValue({} as any);
       mockCtx.prisma.checkOut.updateMany.mockResolvedValue({ count: 0 } as any);
 
@@ -614,6 +615,26 @@ describe('AttendeeService', () => {
       );
 
       expect(mockCtx.prisma.attendee.update).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['is checked in', { id: 2, checkedIn: true }, 'already checked in'],
+      ['is lost', { id: 2, lostBadge: true }, "lost badge can't be used"],
+      ['is the badge being replaced', oldBadge, "lost badge can't be used"],
+    ])('refuses when the new badge %s', async (_, newBadge, message) => {
+      runTransaction();
+      mockCtx.prisma.attendee.findUnique
+        .mockResolvedValueOnce(oldBadge as any)
+        .mockResolvedValueOnce(newBadge as any);
+
+      await expect(
+        service.replaceBadge(
+          1,
+          { fromBadgeNumber: '1', toBadgeNumber: '2' },
+          ctx,
+        ),
+      ).rejects.toThrow(message);
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
     });
 
     it('should reject when the old badge is not found', async () => {
@@ -628,7 +649,7 @@ describe('AttendeeService', () => {
           { fromBadgeNumber: '1', toBadgeNumber: '2' },
           ctx,
         ),
-      ).rejects.toThrow();
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('should reject when the new badge is not found', async () => {
@@ -643,24 +664,7 @@ describe('AttendeeService', () => {
           { fromBadgeNumber: '1', toBadgeNumber: '2' },
           ctx,
         ),
-      ).rejects.toThrow();
-    });
-
-    it('should reject when the target badge is not an unassigned blank', async () => {
-      runTransaction();
-      mockCtx.prisma.attendee.findUnique
-        .mockResolvedValueOnce(oldBadge as any)
-        .mockResolvedValueOnce({ id: 2, badgeName: 'Someone Real' } as any);
-
-      await expect(
-        service.replaceBadge(
-          1,
-          { fromBadgeNumber: '1', toBadgeNumber: '2' },
-          ctx,
-        ),
-      ).rejects.toThrow(
-        'Badge replacement can only be done to unassigned badges.',
-      );
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
