@@ -59,10 +59,12 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
 
 ## Prerequisites before the convention
 
-1. **Backend is deployed and scaled up.** The backend ECS service is normally
-   scaled down between conventions and **scaled up before the event** (and back
-   down afterward) — confirm it's up and healthy before relying on it on the
-   floor. See the infra/scaling notes in `ruleslawyer-infra`.
+1. **Backend and dashboard are deployed and scaled up.** Between conventions
+   each normally runs a single small task. **Before the event**, raise
+   `autoScaling.minCapacity` for both `backend` and `ruleslawyerFrontend` in
+   `ruleslawyer-infra` (`lib/config.ts`) and deploy. Don't change it in the AWS
+   console, as the next deploy resets it. Confirm both services are healthy
+   before relying on them on the floor.
 2. **Convention data exists in the backend.** There must be an Organization, at
    least one Convention Type, and the current Convention configured. First-time /
    post-deploy setup (super admin assignment, org and convention-type creation)
@@ -74,16 +76,22 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
    [`../AUTHORIZATION.md`](../AUTHORIZATION.md).
 4. **Network/Wi‑Fi.** All stations can reach the public API host over the venue
    network. Verify from each station type, not just one.
-5. **API rate limiting is set up for the venue.** Most attendees share the
+5. **Rate limiting is set up for the venue.** The limits cover the whole site,
+   dashboard pages as well as the API. Most attendees share the
    venue's few public IP addresses, so they need the higher venue limit. Get
    the public IP of every venue network that stations or attendees will use
    (ask venue IT, or connect to each network and check a "what's my IP" site).
    Add them to `waf.venueCidrs` in `ruleslawyer-infra`, check the WAF logs for
    false positives, then set `waf.action` to `'block'` and deploy. See the WAF
-   note in the infra README.
-6. **Barcode scanners** are paired/configured and tested against the librarian
+   note in the infra README. Never set `'block'` without the venue's IPs: it
+   could lock out everyone on the venue network.
+6. **Alerts reach someone.** Whoever is on call has a confirmed subscription to
+   the `geekway-prod-alerts` SNS topic. Raise `alerts.requestsPer5Min` in
+   `ruleslawyer-infra` and deploy, so normal convention traffic doesn't set off
+   the request alarm.
+7. **Barcode scanners** are paired/configured and tested against the librarian
    app (scan a known game and confirm it resolves).
-7. **Game library is loaded** — copies and barcodes for the convention's games
+8. **Game library is loaded** — copies and barcodes for the convention's games
    are in the system and match the physical barcodes on the boxes.
 
 ## Per-station setup steps
@@ -179,8 +187,13 @@ how it works.
 
 ## After the convention
 
-- Scale the backend ECS service back down once the drawings are certified and any
-  exports you need are saved (see `ruleslawyer-infra`).
+- Undo the convention settings in `ruleslawyer-infra` and deploy: lower
+  `minCapacity` for the backend and dashboard, empty `waf.venueCidrs`, and lower
+  `alerts.requestsPer5Min`.
+- Archive the collections that are finished with: an organization admin opens the
+  collection for editing in the dashboard and chooses **Archive**. An archived
+  collection can't be edited, and its drawings can't be run or certified. The
+  dashboard has no way to undo this.
 - Keep a copy of each drawing's winners (**Download CSV**). Certified winners also
   stay in Rules Lawyer.
 
@@ -190,6 +203,7 @@ how it works.
 | ----------------------------------------- | ------------------------------------------------------------------------------- |
 | App won't load / spinner forever          | Station can't reach the API host; check venue Wi‑Fi/DNS and that the backend ECS service is scaled up and healthy. |
 | Can sign in but no data / 403s            | Account is missing the right org/convention role — see [`../AUTHORIZATION.md`](../AUTHORIZATION.md). |
+| "Too Many Requests" / 429 errors           | If many people at the venue get them at once, check that the venue's current public IPs are all in `waf.venueCidrs`; to stop the blocking quickly, set `waf.action` back to `'count'` and deploy. If it's one account, it hit the backend's per-user limit: wait a minute (15 for badge claiming), and check whether several stations share that login. |
 | Scanner does nothing / wrong characters   | Scanner not in keyboard-emulation (HID) mode, or focus isn't in the scan field. |
 | Scan resolves to wrong/no game            | Game/copy not loaded for this convention, or physical barcode doesn't match the record. |
 | Kiosk navigated away from the entry app   | Re-enable guided/kiosk mode and lock to the single URL.                         |
@@ -202,7 +216,7 @@ how it works.
 - [`../README.md`](../README.md) — running the stack, post-deployment setup, API access.
 - [`../DEPLOYMENT.md`](../DEPLOYMENT.md) — environments, hosts, routes, deploy process.
 - [`../AUTHORIZATION.md`](../AUTHORIZATION.md) — auth flow and permission model.
-- `ruleslawyer-infra` — infrastructure, including convention-time backend scaling.
+- `ruleslawyer-infra` — infrastructure, including convention-time scaling, rate limits and alerts.
 - `frontends` repo — the three web apps and their build/runtime config.
 - `ruleslawyer-frontend` repo — the dashboard, where prize drawings are run.
 - `pnw-picker` repo — the legacy Play & Win drawing tool, superseded by the dashboard.
