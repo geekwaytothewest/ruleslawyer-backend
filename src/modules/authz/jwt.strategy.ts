@@ -4,7 +4,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
-import { User } from '@prisma/client';
+import { Prisma, User } from '@prisma/client';
 import { UserService } from '../../services/user/user.service';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { Context } from '../../services/prisma/context';
@@ -89,18 +89,60 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'gwJwt') {
     delete payload.m2mClientId;
 
     // The Auth0 user id (sub) identifies the account. The email, which the
-    // Add User Claims Action only sends once verified, is used just once: to
-    // claim an account that was created by email before its first sign-in.
+    // Add User Claims Action only sends once verified, finds an account just
+    // once: to claim one that was created by email before its first sign-in.
     const sub = payload.sub;
     if (typeof sub !== 'string' || !sub || !payload.user_email) {
       throw new UnauthorizedException();
     }
 
-    payload.user =
+    const user =
       (await this.userService.user({ auth0Sub: sub }, this.ctx)) ??
       (await this.claimOrCreateUser(sub, payload));
+    payload.user = await this.syncProfile(user, payload);
 
     return payload;
+  }
+
+  /**
+   * Saves the token's name, email and username where they differ from the
+   * account's: Auth0 is the source for all three. A missing or empty claim
+   * changes nothing (social sign-ins have no username). Email and username are
+   * unique, so each field is saved on its own and one that another account
+   * holds is skipped: that must not block the sign-in or the other fields.
+   */
+  private async syncProfile(user: User, payload: any): Promise<User> {
+    const claims = {
+      name: payload.user_name,
+      email: payload.user_email,
+      username: payload.user_username,
+    };
+
+    for (const field of ['name', 'email', 'username'] as const) {
+      const value: unknown = claims[field];
+      if (typeof value !== 'string' || !value || value === user[field]) {
+        continue;
+      }
+
+      try {
+        user = await this.userService.updateUser(
+          { where: { id: user.id }, data: { [field]: value } },
+          this.ctx,
+        );
+      } catch (ex) {
+        if (
+          !(ex instanceof Prisma.PrismaClientKnownRequestError) ||
+          ex.code !== 'P2002'
+        ) {
+          throw ex;
+        }
+        this.logger.warn(
+          `Auth0 ${field} not saved for user=${user.id}: another account has it`,
+        );
+      }
+    }
+
+    return user;
   }
 
   /**

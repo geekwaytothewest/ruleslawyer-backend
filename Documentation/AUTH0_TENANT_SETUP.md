@@ -55,7 +55,8 @@ it's the `AUTH0_DOMAIN` the Deploy CLI targets at import time (see the
 This is the piece most easily missed. The backend does **not** read standard
 OIDC claims besides `sub`. `validate()` rejects any token without a `user_email`
 claim, uses it to claim an account created by email on a user's first sign-in,
-and uses `user_name` when auto-provisioning a user. After the first sign-in the
+and saves `user_name`, `user_email` and `user_username` to the account's `name`,
+`email` and `username` whenever they differ. After the first sign-in the
 account is found by `sub` alone. These are **non-standard claim
 names**, so Auth0 will not emit them unless an Action adds them.
 
@@ -74,6 +75,8 @@ exports.onExecutePostLogin = async (event, api) => {
 
   api.accessToken.setCustomClaim('user_email', event.user.email);
   api.accessToken.setCustomClaim('user_name', event.user.name);
+  // Saved to User.username. Social sign-ins such as Google have none.
+  api.accessToken.setCustomClaim('user_username', event.user.username);
 };
 ```
 
