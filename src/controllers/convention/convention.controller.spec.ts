@@ -799,18 +799,55 @@ describe('ConventionController', () => {
         { type: 'body', metatype: CheckInAttendeeDto },
       );
 
+    it('checks in by QR code, within the convention', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue({
+        id: 5,
+        badgeName: 'Ada Lovelace',
+      } as any);
+
+      await expect(
+        controller.checkInAttendee(3, { qrCode: 'A1B2' }),
+      ).resolves.toEqual({ success: true, badgeName: 'Ada Lovelace' });
+      expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith({
+        where: { conventionId: 3, registrationCode: 'A1B2', lostBadge: false },
+      });
+      expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { checkedIn: true },
+      });
+    });
+
+    it('responds NotFound when the QR code is unknown', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(null);
+
+      await expect(
+        controller.checkInAttendee(3, { qrCode: 'A1B2' }),
+      ).rejects.toThrow('No attendee matches that QR code.');
+      expect(mockCtx.prisma.attendee.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts a QR code instead of a badge number', async () => {
+      await expect(validate({ qrCode: ' A1B2 ' })).resolves.toEqual({
+        qrCode: 'A1B2',
+      });
+    });
+
     it('trims the badge number', async () => {
       await expect(validate({ badgeNumber: ' 42 ' })).resolves.toEqual({
         badgeNumber: '42',
       });
     });
 
-    it.each([{}, { badgeNumber: '  ' }, { badgeNumber: 42 }])(
-      'rejects the body %j',
-      async (value) => {
-        await expect(validate(value)).rejects.toThrow();
-      },
-    );
+    it.each([
+      {},
+      { badgeNumber: '  ' },
+      { badgeNumber: 42 },
+      { qrCode: ' ' },
+      { qrCode: null },
+      { qrCode: { not: '' } },
+    ])('rejects the body %j', async (value) => {
+      await expect(validate(value)).rejects.toThrow();
+    });
 
     it('needs the kiosk guard', () => {
       expect(

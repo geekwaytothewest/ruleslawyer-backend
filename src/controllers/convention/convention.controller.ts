@@ -320,7 +320,8 @@ export class ConventionController {
   }
 
   // Lets an attendee check themselves in at a kiosk. It only sets the checkedIn
-  // flag: unlike a QR claim, it links no account, since the signed-in user is
+  // flag: unlike a QR claim, it links no account, even when the attendee scans
+  // their badge's QR code instead of typing its number: the signed-in user is
   // the kiosk. Checking in twice is fine. The badge name is the only attendee
   // detail in the response, for the kiosk's welcome message. It isn't throttled
   // like a QR claim because everyone at a kiosk shares one login.
@@ -330,7 +331,7 @@ export class ConventionController {
   @ApiOkResponse({ type: CheckInEntity, description: 'Attendee checked in.' })
   @ApiNotFoundResponse({
     description:
-      'No attendee here has that badge number, or it is a lost badge.',
+      'No attendee here has that badge number or QR code, or it is a lost badge.',
   })
   @ApiConflictResponse({
     description: 'The convention is not running right now.',
@@ -338,7 +339,7 @@ export class ConventionController {
   @Post(':id/checkIn')
   async checkInAttendee(
     @Param('id', ParseIntPipe) id: number,
-    @Body() { badgeNumber }: CheckInAttendeeDto,
+    @Body() { badgeNumber, qrCode }: CheckInAttendeeDto,
   ): Promise<CheckInEntity> {
     if (!(await this.conventionService.isRunning(id, this.ctx))) {
       throw new ConflictException(
@@ -346,14 +347,19 @@ export class ConventionController {
       );
     }
 
-    const attendee = await this.attendeeService.attendeeBadgeLookup(
-      id,
-      badgeNumber,
-      this.ctx,
-    );
+    const attendee = qrCode
+      ? await this.attendeeService.attendeeBadgeQrLookup(id, qrCode, this.ctx)
+      : await this.attendeeService.attendeeBadgeLookup(
+          id,
+          // The DTO requires it when there is no QR code.
+          badgeNumber as string,
+          this.ctx,
+        );
 
     if (!attendee) {
-      throw new NotFoundException('No attendee matches that badge number.');
+      throw new NotFoundException(
+        `No attendee matches that ${qrCode ? 'QR code' : 'badge number'}.`,
+      );
     }
 
     await this.attendeeService.updateAttendee(

@@ -568,7 +568,7 @@ export class AttendeeService {
       : null;
   }
 
-  // For kiosk check-in, which has no QR code: badge numbers are only unique
+  // For kiosk check-in with a typed number: badge numbers are only unique
   // within a convention, so the lookup needs one. Lost badges have been
   // replaced, so they can't be checked in.
   async attendeeBadgeLookup(
@@ -580,6 +580,18 @@ export class AttendeeService {
       where: { conventionId_badgeNumber: { conventionId, badgeNumber } },
     });
     return attendee && !attendee.lostBadge ? attendee : null;
+  }
+
+  // For kiosk check-in with a scanned badge, limited to the kiosk's convention.
+  // Lost badges are left out, as above.
+  async attendeeBadgeQrLookup(
+    conventionId: number,
+    qrCode: string,
+    ctx: Context,
+  ) {
+    return await ctx.prisma.attendee.findFirst({
+      where: { conventionId, registrationCode: qrCode, lostBadge: false },
+    });
   }
 
   // A user's badges with the convention each is for (name only: the convention's
