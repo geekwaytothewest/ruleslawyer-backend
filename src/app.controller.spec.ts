@@ -47,5 +47,30 @@ describe('AppController', () => {
 
       expect(await appController.status()).toBe('no database connection');
     });
+
+    it('should share one query between simultaneous requests', async () => {
+      mockCtx.prisma.user.count.mockResolvedValue(1);
+
+      expect(
+        await Promise.all([appController.status(), appController.status()]),
+      ).toEqual(['live', 'live']);
+      expect(mockCtx.prisma.user.count).toHaveBeenCalledTimes(1);
+    });
+
+    it('should query again once the cached answer expires', async () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      try {
+        mockCtx.prisma.user.count.mockResolvedValueOnce(0);
+        expect(await appController.status()).toBe('initialized');
+
+        mockCtx.prisma.user.count.mockResolvedValueOnce(1);
+        now.mockReturnValue(1_004_999);
+        expect(await appController.status()).toBe('initialized');
+        now.mockReturnValue(1_005_000);
+        expect(await appController.status()).toBe('live');
+      } finally {
+        now.mockRestore();
+      }
+    });
   });
 });
