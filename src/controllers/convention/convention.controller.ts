@@ -31,7 +31,7 @@ import { ConventionEntity } from '../../common/entities/convention.entity';
 import { ConventionWithCollectionsEntity } from '../../common/entities/convention-with-collections.entity';
 import { ConventionWithTypeEntity } from '../../common/entities/convention-with-type.entity';
 import { AttendeeEntity } from '../../common/entities/attendee.entity';
-import { SuccessEntity } from '../../common/entities/success.entity';
+import { CheckInEntity } from '../../common/entities/check-in.entity';
 import { UserSummaryEntity } from '../../common/entities/user-summary.entity';
 import { CollectionEntity } from '../../common/entities/collection.entity';
 import { ConventionCollectionsEntity } from '../../common/entities/convention-collections.entity';
@@ -320,16 +320,18 @@ export class ConventionController {
   }
 
   // Lets an attendee check themselves in at a kiosk. It only sets the checkedIn
-  // flag: unlike a QR claim, it links no account, since the signed-in user is
-  // the kiosk. Checking in twice is fine. The response has no attendee details,
-  // and it isn't throttled like a QR claim because everyone at a kiosk shares
-  // one login.
+  // flag: unlike a QR claim, it links no account, even when the attendee scans
+  // their badge's QR code instead of typing its number: the signed-in user is
+  // the kiosk. Checking in twice is fine. The badge name is the only attendee
+  // detail in the response, for the kiosk's welcome message. It isn't throttled
+  // like a QR claim because everyone at a kiosk shares one login.
   @UseGuards(JwtAuthGuard, ConventionKioskGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   @HttpCode(200)
-  @ApiOkResponse({ type: SuccessEntity, description: 'Attendee checked in.' })
+  @ApiOkResponse({ type: CheckInEntity, description: 'Attendee checked in.' })
   @ApiNotFoundResponse({
-    description: 'No attendee here has that name and badge number.',
+    description:
+      'No attendee here has that badge number or QR code, or it is a lost badge.',
   })
   @ApiConflictResponse({
     description: 'The convention is not running right now.',
@@ -337,24 +339,26 @@ export class ConventionController {
   @Post(':id/checkIn')
   async checkInAttendee(
     @Param('id', ParseIntPipe) id: number,
-    @Body() { name, badgeNumber }: CheckInAttendeeDto,
-  ): Promise<SuccessEntity> {
+    @Body() { badgeNumber, qrCode }: CheckInAttendeeDto,
+  ): Promise<CheckInEntity> {
     if (!(await this.conventionService.isRunning(id, this.ctx))) {
       throw new ConflictException(
         "Check-in is closed because this convention isn't running right now.",
       );
     }
 
-    const attendee = await this.attendeeService.attendeeBadgeLookup(
-      id,
-      name,
-      badgeNumber,
-      this.ctx,
-    );
+    const attendee = qrCode
+      ? await this.attendeeService.attendeeBadgeQrLookup(id, qrCode, this.ctx)
+      : await this.attendeeService.attendeeBadgeLookup(
+          id,
+          // The DTO requires it when there is no QR code.
+          badgeNumber as string,
+          this.ctx,
+        );
 
     if (!attendee) {
       throw new NotFoundException(
-        'No attendee matches that name and badge number.',
+        `No attendee matches that ${qrCode ? 'QR code' : 'badge number'}.`,
       );
     }
 
@@ -363,7 +367,7 @@ export class ConventionController {
       this.ctx,
     );
 
-    return { success: true };
+    return { success: true, badgeName: attendee.badgeName };
   }
 
   // Sets whether an attendee can win Play & Win draws. It has its own

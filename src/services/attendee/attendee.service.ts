@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
@@ -10,7 +14,6 @@ import {
 import { badgeNamesMatch } from '../../utils/badge-name';
 import { PronounsMatcher, PronounsRelationInput } from '../../utils/pronouns';
 import { generateRegistrationCode } from '../../utils/registration-code';
-import { isBlankBadge } from '../../utils/blank-badge';
 
 // Player search limits (see searchPlayers).
 export const PLAYER_SEARCH_MIN_LENGTH = 3;
@@ -401,20 +404,28 @@ export class AttendeeService {
         });
 
         if (!oldBadge) {
-          throw new Error(
+          throw new NotFoundException(
             `Attendee with badge number ${badgeReplacementData.fromBadgeNumber} not found for convention ${conventionId}`,
           );
         }
 
         if (!newBadge) {
-          throw new Error(
+          throw new NotFoundException(
             `Attendee with badge number ${badgeReplacementData.toBadgeNumber} not found for convention ${conventionId}`,
           );
         }
 
-        if (!isBlankBadge(newBadge.badgeName)) {
-          throw new Error(
-            `Badge replacement can only be done to unassigned badges.`,
+        // A replacement overwrites the new badge, so it can't be one that is
+        // in use or lost, which includes the badge being replaced.
+        if (newBadge.lostBadge || newBadge.id === oldBadge.id) {
+          throw new ConflictException(
+            "A lost badge can't be used as the replacement.",
+          );
+        }
+
+        if (newBadge.checkedIn) {
+          throw new ConflictException(
+            'The replacement badge is already checked in.',
           );
         }
 
@@ -557,20 +568,30 @@ export class AttendeeService {
       : null;
   }
 
-  // For kiosk check-in, which has no QR code: badge numbers are only unique
-  // within a convention, so the lookup needs one. Names match as above.
+  // For kiosk check-in with a typed number: badge numbers are only unique
+  // within a convention, so the lookup needs one. Lost badges have been
+  // replaced, so they can't be checked in.
   async attendeeBadgeLookup(
     conventionId: number,
-    badgeName: string,
     badgeNumber: string,
     ctx: Context,
   ) {
     const attendee = await ctx.prisma.attendee.findUnique({
       where: { conventionId_badgeNumber: { conventionId, badgeNumber } },
     });
-    return attendee && badgeNamesMatch(attendee.badgeName, badgeName)
-      ? attendee
-      : null;
+    return attendee && !attendee.lostBadge ? attendee : null;
+  }
+
+  // For kiosk check-in with a scanned badge, limited to the kiosk's convention.
+  // Lost badges are left out, as above.
+  async attendeeBadgeQrLookup(
+    conventionId: number,
+    qrCode: string,
+    ctx: Context,
+  ) {
+    return await ctx.prisma.attendee.findFirst({
+      where: { conventionId, registrationCode: qrCode, lostBadge: false },
+    });
   }
 
   // A user's badges with the convention each is for (name only: the convention's

@@ -7,7 +7,6 @@ import {
 import { DrawType, Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
-import { BLANK_BADGE_PREFIXES } from '../../utils/blank-badge';
 import {
   DrawCopy,
   DrawPlay,
@@ -506,7 +505,7 @@ export class DrawService {
    * The badges entered for door prizes: every badge at the convention that is
    * eligible for prizes and checked in, or just the geek guides among them. A geek guide is a
    * badge linked to an account with that role, at the convention or across its
-   * organization. Spare badges are left out, as nobody holds them.
+   * organization.
    */
   private badgeWhere(
     { conventionId }: DrawScope,
@@ -516,9 +515,6 @@ export class DrawService {
       conventionId,
       eligibleForPrizes: true,
       checkedIn: true,
-      NOT: BLANK_BADGE_PREFIXES.map((prefix) => ({
-        badgeName: { startsWith: prefix },
-      })),
       ...(geekGuidesOnly && {
         user: {
           OR: [

@@ -256,11 +256,6 @@ describe('DrawService.certify on a database', () => {
       'DOOR_PRIZES',
       (state) => updateBob(state, { checkedIn: false }),
     ],
-    [
-      'the door prize badge is now a spare',
-      'DOOR_PRIZES',
-      (state) => updateBob(state, { badgeName: 'Attendee Blank 1' }),
-    ],
   ])('awards nothing when %s', async (_, type, change) => {
     const state = await setUp(type);
     await change(state);
