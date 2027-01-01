@@ -240,18 +240,18 @@ export class AttendeeService {
   // at most PREVIOUS_PLAYERS_MAX_RESULTS. excludeAttendeeId (the checkout's own
   // badge, already at the table) is left out. Same fields as searchPlayers:
   // these people already appear by badge name in the user's play history.
+  // userId is null at a kiosk, where only the badge is known; then it's the
+  // badge's tablemates.
   async previousPlayers(
     conventionId: number,
-    userId: number,
+    userId: number | null,
     excludeAttendeeId: number,
     ctx: Context,
   ): Promise<{ id: number; badgeName: string; badgeNumber: string }[]> {
+    const self = userId === null ? { id: excludeAttendeeId } : { userId };
     const playedTogether = {
       checkOut: {
-        OR: [
-          { attendee: { userId: userId } },
-          { players: { some: { attendee: { userId: userId } } } },
-        ],
+        OR: [{ attendee: self }, { players: { some: { attendee: self } } }],
       },
     };
 

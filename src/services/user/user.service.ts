@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { User, Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
+import { playEntryInclude } from '../../utils/play-entry';
 
 // User search limits (see searchUsers). The search spans every account on the
 // platform, so it needs a few characters and returns only a short list.
@@ -212,41 +213,15 @@ export class UserService {
     });
   }
 
-  // One of the user's own checkouts, for entering or editing a play: its copy,
-  // game and collection (allowWinning), the user's badge on it with its
-  // convention, and the players already entered (none until it's submitted).
-  // Null when there is no such checkout or it was made on someone else's badge,
-  // so another user's checkout is indistinguishable from a missing one. Only
-  // the badge fields the form shows are selected, for players as for the user.
+  // One of the user's own checkouts, for entering or editing a play (see
+  // playEntryInclude). Null when there is no such checkout or it was made on
+  // someone else's badge, so another user's checkout is indistinguishable from
+  // a missing one.
   async getPlayEntry(userId: number, checkOutId: number, ctx: Context) {
     try {
       return await ctx.prisma.checkOut.findFirst({
         where: { id: checkOutId, attendee: { userId: userId } },
-        include: {
-          copy: { include: { game: true, collection: true } },
-          attendee: {
-            select: {
-              id: true,
-              badgeName: true,
-              badgeNumber: true,
-              conventionId: true,
-              convention: {
-                select: { id: true, name: true, playAndWinOpen: true },
-              },
-            },
-          },
-          players: {
-            orderBy: { id: 'asc' },
-            select: {
-              attendeeId: true,
-              rating: true,
-              wantToWin: true,
-              attendee: {
-                select: { id: true, badgeName: true, badgeNumber: true },
-              },
-            },
-          },
-        },
+        include: playEntryInclude,
       });
     } catch (ex) {
       return Promise.reject(ex);

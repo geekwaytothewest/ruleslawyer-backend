@@ -25,6 +25,7 @@ import { DrawModule } from './modules/draw/draw.module';
 import { PushModule } from './modules/push/push.module';
 import { QrModule } from './modules/qr/qr.module';
 import { LibrarianModule } from './modules/librarian/librarian.module';
+import { PlayAndWinModule } from './modules/play-and-win/play-and-win.module';
 import { RateLimitModule } from './modules/rate-limit/rate-limit.module';
 
 const routes = [
@@ -92,6 +93,10 @@ const routes = [
     path: '/api/librarian',
     module: LibrarianModule,
   },
+  {
+    path: '/api/playAndWin',
+    module: PlayAndWinModule,
+  },
 ];
 
 @Module({
@@ -116,6 +121,7 @@ const routes = [
     DrawModule,
     PushModule,
     LibrarianModule,
+    PlayAndWinModule,
     ClsModule.forRoot({
       global: true,
       middleware: {

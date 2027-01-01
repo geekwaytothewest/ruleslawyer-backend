@@ -39,40 +39,7 @@ import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { CheckOutService } from '../../services/check-out/check-out.service';
-
-// Players can be entered for a checkout's play, first or as an edit, only
-// for a copy in a Play & Win collection, only while Play & Win is open at its
-// convention, and only once it is checked in. A checkout outside Play & Win
-// when it was made is created submitted with no players: it has no play to
-// enter or edit, even if its collection has joined Play & Win since.
-// allowCheckedOut skips the check-in rule, for filling out a play early.
-function assertPlayEnterable(
-  checkOut: PlayEntryCheckOutEntity,
-  { allowCheckedOut = false } = {},
-) {
-  if (!checkOut.copy?.collection.allowWinning) {
-    throw new ConflictException('not a play and win game');
-  }
-  if (!checkOut.attendee.convention.playAndWinOpen) {
-    throw new ConflictException('play and win closed');
-  }
-  if (!allowCheckedOut && !checkOut.checkIn) {
-    throw new ConflictException('not checked in');
-  }
-  if (checkOut.submitted && !checkOut.players.length) {
-    throw new ConflictException('not a play and win game');
-  }
-}
-
-// The players of a play, as submitPrizeEntry and editPrizeEntry take them.
-function playersOf(checkOutId: number, body: SubmitPlayDto) {
-  return body.players.map((p) => ({
-    checkOutId: checkOutId,
-    attendeeId: p.attendeeId,
-    rating: p.rating ?? null,
-    wantToWin: p.wantToWin,
-  }));
-}
+import { assertPlayEnterable, playersOf } from '../../utils/play-entry';
 
 @ApiTags('users')
 @ApiBearerAuth('jwt')
