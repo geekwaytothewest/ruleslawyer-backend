@@ -206,6 +206,25 @@ describe('ConventionReadGuard', () => {
     expect(await guard.canActivate(context)).toBeTruthy();
   });
 
+  it('should return true for an organization read-only user', async () => {
+    const context = contextFor({
+      user: { user: { id: 2, superAdmin: false } },
+      params: { id: 1 },
+    });
+
+    mockCtx.prisma.convention.findUnique.mockResolvedValue({
+      ...baseCon,
+      users: [],
+    });
+    mockCtx.prisma.organization.findUnique.mockResolvedValue({
+      id: 1,
+      ownerId: 99,
+      users: [{ id: 1, userId: 2, readOnly: true }],
+    } as any);
+
+    expect(await guard.canActivate(context)).toBeTruthy();
+  });
+
   it('should return true for an organization kiosk user', async () => {
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
