@@ -248,16 +248,14 @@ describe('CopyService', () => {
     // Regression: these results reach any org member (and attendees via
     // GET /game/:id/copies). A full attendee row holds the badge-claim code,
     // and full checkout history would let attendees count plays per game.
-    it('loads only the latest checkout, without its borrower', async () => {
+    it('loads neither the checkout history nor borrowers', async () => {
       mockCtx.prisma.copy.findMany.mockResolvedValue([]);
 
       await service.searchCopies({ winnable: false }, ctx);
 
       const args = mockCtx.prisma.copy.findMany.mock.calls[0][0] as any;
-      expect(args.include.checkOuts).toEqual({
-        orderBy: { checkOut: 'desc' },
-        take: 1,
-      });
+      // withLatestCheckOuts adds the latest one.
+      expect(args.include.checkOuts).toBeUndefined();
     });
   });
 

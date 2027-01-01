@@ -14,6 +14,7 @@ import { Collection, Copy, Prisma } from '@prisma/client';
 import { CopyService } from '../copy/copy.service';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { ShortCache } from '../../utils/short-cache';
 
 // Upper bound on games returned per page by collectionCopiesByGames, including
@@ -113,12 +114,6 @@ export class CollectionService {
       include: {
         copies: {
           include: {
-            checkOuts: {
-              orderBy: {
-                checkOut: 'desc',
-              },
-              take: 1,
-            },
             game: true,
           },
           where: {
@@ -164,7 +159,7 @@ export class CollectionService {
       ctx.prisma.game.count({ where: gameQuery.where }),
     ]);
 
-    collection.games = games;
+    collection.games = await withLatestCopyCheckOuts(games as any[], ctx);
     collection.total = total;
     collection.page = currentPage;
     collection.pageSize = pageSize;

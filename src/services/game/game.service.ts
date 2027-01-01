@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Game, Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
+import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import {
   BoardGameGeekService,
@@ -33,14 +34,11 @@ export class GameService {
       this.logger.log(
         `Getting game with where=${JSON.stringify(gameWhereUniqueInput)}`,
       );
-      return await ctx.prisma.game.findUnique({
+      const game = await ctx.prisma.game.findUnique({
         where: gameWhereUniqueInput,
         include: {
           copies: {
             include: {
-              // Latest checkout only: it shows whether the copy is out, and
-              // the full history would let attendees count plays per game.
-              checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
               game: true,
             },
             where: {
@@ -82,6 +80,7 @@ export class GameService {
           },
         },
       });
+      return game && (await withLatestCopyCheckOuts([game], ctx))[0];
     } catch (ex) {
       this.logger.error(
         `Failed to get game with where=${JSON.stringify(

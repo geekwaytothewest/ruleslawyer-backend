@@ -17,11 +17,11 @@ what it needs, including a database with five years of conventions.
 
 Choose a test with `TEST`, and a convention with `CONVENTION`:
 
-| `TEST`               | What it does                                                                      |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `capacity` (default) | Raises the request rate every 30 seconds until the backend can't keep up          |
-| `steady`             | The convention's expected load, with checkouts and check-ins, for 5 minutes       |
-| `rush`               | The same, but a minute in, half the attendees also open the site within a minute  |
+| `TEST`               | What it does                                                                     |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `capacity` (default) | Raises the request rate every 30 seconds until the backend can't keep up         |
+| `steady`             | The convention's expected load, with checkouts and check-ins, for 5 minutes      |
+| `rush`               | The same, but a minute in, half the attendees also open the site within a minute |
 
 | `CONVENTION`      | Attendees | Phones with the site open | Librarian desks |
 | ----------------- | --------- | ------------------------- | --------------- |
@@ -55,7 +55,8 @@ thresholds and exits with an error. What counts is the last line, such as
 
 Your computer's cores are probably faster than Fargate's, and its memory-backed
 database is faster than RDS. Use the results to compare one version or setting
-with another, not as the capacity of production.
+with another, not as the capacity of production. Runs vary, so repeat them
+before trusting a small difference.
 
 To see which queries cost the most:
 
@@ -79,15 +80,16 @@ docker compose --profile loadtest run --rm loadtest
 Only the attendance comes from real numbers. The rest are guesses, so set them
 to what you see at a convention:
 
-| Variable       | Default                | Meaning                                                |
-| -------------- | ---------------------- | ------------------------------------------------------ |
-| `ATTENDEES`    | The convention's       | Attendance                                             |
-| `OPEN_SHARE`   | `0.25`                 | Share of attendees with the site open at once          |
-| `RUSH_SHARE`   | `0.5`                  | Share who open it in the `rush` test                   |
-| `STATIONS`     | The convention's       | Librarian desks                                        |
-| `MINUTES`      | `5`                    | Length of `steady` and `rush`                          |
-| `STEPS`        | `5,10,15,20,30,40,...` | Requests per second of each `capacity` step            |
-| `STEP_SECONDS` | `30`                   | Length of each `capacity` step                         |
+| Variable          | Default                | Meaning                                               |
+| ----------------- | ---------------------- | ----------------------------------------------------- |
+| `ATTENDEES`       | The convention's       | Attendance                                            |
+| `OPEN_SHARE`      | `0.25`                 | Share of attendees with the site open at once         |
+| `RUSH_SHARE`      | `0.5`                  | Share who open it in the `rush` test                  |
+| `STATIONS`        | The convention's       | Librarian desks                                       |
+| `MINUTES`         | `5`                    | Length of `steady` and `rush`                         |
+| `STEPS`           | `5,10,15,20,30,40,...` | Requests per second of each `capacity` step           |
+| `STEP_SECONDS`    | `30`                   | Length of each `capacity` step                        |
+| `WARM_UP_SECONDS` | `30`                   | Light traffic first, not counted. A cold task is slow |
 
 The split between pages is at the top of [`script.js`](script.js), and the size
 of the library and its history is at the top of [`seed.sql`](seed.sql).

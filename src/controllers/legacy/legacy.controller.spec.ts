@@ -2844,6 +2844,7 @@ describe('LegacyController', () => {
         barcodeLabel: '5',
       } as any);
       mockCtx.prisma.game.findUnique.mockResolvedValue({
+        copies: [],
         id: 9,
         name: 'Catan',
       } as any);

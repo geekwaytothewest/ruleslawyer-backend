@@ -26,6 +26,7 @@ import {
 import { FastifyReply } from 'fastify';
 import { COVER_CACHE_CONTROL, detectImageMime } from '../../utils/image-mime';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { GameEntity } from '../../common/entities/game.entity';
 import { GameWithCopiesEntity } from '../../common/entities/game-with-copies.entity';
 import { CopyWithRelationsEntity } from '../../common/entities/copy-with-relations.entity';
@@ -156,9 +157,6 @@ export class GameController {
         copies: {
           include: {
             game: true,
-            // Latest checkout only: it shows whether the copy is out, and the
-            // full history would let attendees count plays per game.
-            checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
           },
           where: {
             collection: {
@@ -269,7 +267,7 @@ export class GameController {
     );
 
     return {
-      data,
+      data: await withLatestCopyCheckOuts(data as any[], this.ctx),
       total,
       page: currentPage,
       pageSize,

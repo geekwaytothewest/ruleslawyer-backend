@@ -26,6 +26,8 @@ const STEPS = (__ENV.STEPS || '5,10,15,20,30,40,60,80,120,160')
   .split(',')
   .map(Number);
 const STEP_SECONDS = number('STEP_SECONDS', 30);
+// A task that just started is several times slower until its code has run a bit.
+const WARM_UP_SECONDS = number('WARM_UP_SECONDS', 30);
 
 const PHONES = Math.round(ATTENDEES * OPEN_SHARE);
 const LIBRARY_SHARE = 0.7; // The rest have Your Plays open.
@@ -73,6 +75,10 @@ const phases = []; // The rows of the summary.
 /** Starts `perMinute` iterations whether or not earlier ones have finished. */
 function phase(name, label, run, perMinute, startAt, seconds) {
   phases.push({ name, label });
+  addScenario(name, run, perMinute, WARM_UP_SECONDS + startAt, seconds);
+}
+
+function addScenario(name, run, perMinute, startAt, seconds) {
   scenarios[name] = {
     executor: 'constant-arrival-rate',
     exec: run,
@@ -83,8 +89,13 @@ function phase(name, label, run, perMinute, startAt, seconds) {
     preAllocatedVUs: 50,
     maxVUs: 500,
     gracefulStop: '10s',
-    tags: { phase: name },
+    tags: { phase: name, warm: name === 'warm_up' ? 'yes' : 'no' },
   };
+}
+
+// Not a phase, so it isn't judged or reported.
+if (WARM_UP_SECONDS > 0) {
+  addScenario('warm_up', 'mixed', 5 * 60, 0, WARM_UP_SECONDS);
 }
 
 if (TEST === 'capacity') {
@@ -135,7 +146,7 @@ for (const { name } of phases) {
 }
 const REQUESTS = [...Object.keys(TRAFFIC), 'checkOut', 'checkIn'];
 for (const name of REQUESTS) {
-  thresholds[`http_req_duration{name:${name}}`] = ['max>=0'];
+  thresholds[`http_req_duration{name:${name},warm:no}`] = ['max>=0'];
 }
 
 export const options = {
@@ -290,7 +301,7 @@ export function handleSummary({ metrics }) {
 
   lines.push('', row('by request', '', 'median', '95%', 'slowest'));
   for (const name of REQUESTS) {
-    const time = metrics[`http_req_duration{name:${name}}`]?.values;
+    const time = metrics[`http_req_duration{name:${name},warm:no}`]?.values;
     if (time?.max) lines.push(row(name, '', ...times(time)));
   }
 

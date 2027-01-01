@@ -55,7 +55,10 @@ describe('CollectionService', () => {
         allowWinning: false,
         archived: false,
       });
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 2500] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        2500,
+      ] as any);
 
       // limit above the cap; second page requested
       const result = await service.collectionCopiesByGames(1, 5000, '', ctx, 2);
@@ -64,7 +67,7 @@ describe('CollectionService', () => {
       expect(gameArgs.take).toBe(500);
       expect(gameArgs.skip).toBe(500);
 
-      expect(result.games).toEqual([{ id: 1 }]);
+      expect(result.games).toEqual([{ id: 1, copies: [] }]);
       expect(result.total).toBe(2500);
       expect(result.page).toBe(2);
       expect(result.pageSize).toBe(500);
