@@ -8,6 +8,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Put,
   Query,
   Req,
@@ -20,6 +21,7 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiAcceptedResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
 import { CollectionEntity } from '../../common/entities/collection.entity';
@@ -174,18 +176,37 @@ export class CollectionController {
   })
   @ThrottleExpensive()
   @Get(':id/exportPlays')
-  async exportPlaysByCollectionId(@Param('id') collId: number) {
+  @ApiQuery({
+    name: 'conventionId',
+    required: false,
+    description: 'Only plays at this convention. Leave out for all of them.',
+  })
+  async exportPlaysByCollectionId(
+    @Param('id') collId: number,
+    @Query('conventionId', new ParseIntPipe({ optional: true }))
+    conventionId?: number,
+  ) {
     const checkOuts = await this.checkOutService.getCheckOutsByCollectionId(
-      undefined,
+      conventionId,
       Number(collId),
       this.ctx,
     );
 
-    const collName = checkOuts[0].copy?.collection.name;
+    // With no plays there is no checkout to take the name from.
+    const collName =
+      checkOuts[0]?.copy?.collection.name ??
+      (await this.collectionService.collection(Number(collId), this.ctx))?.name;
 
     const csv = stringify(
       [
-        ['Game', 'Barcode', 'Badge Name', 'Checked Out', 'Checked In'],
+        [
+          'Game',
+          'Barcode',
+          'Badge Name',
+          'Checked Out',
+          'Checked In',
+          'Convention',
+        ],
         ...checkOuts.map((co) => {
           return [
             co.copy?.game.name,
@@ -193,6 +214,7 @@ export class CollectionController {
             co.attendee.badgeName,
             co.checkOut.toISOString(),
             co.checkIn?.toISOString() ?? '',
+            co.attendee.convention.name,
           ];
         }),
       ],

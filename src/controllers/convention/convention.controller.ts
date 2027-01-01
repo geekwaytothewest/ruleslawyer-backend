@@ -23,6 +23,7 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiAcceptedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
 } from '@nestjs/swagger';
@@ -402,6 +403,34 @@ export class ConventionController {
 
     return this.attendeeService.updateAttendee(
       { where: { id: attendee.id }, data: { eligibleForPrizes } },
+      this.ctx,
+    );
+  }
+
+  // Brings one attendee up to date from Tabletop.Events. Awaited, unlike the
+  // full sync, so the admin hears about a wrong password or a missing badge.
+  @UseGuards(JwtAuthGuard, ConventionAdminGuard)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: 'The attendee was synced.' })
+  @ApiNotFoundResponse({
+    description: 'No attendee with that id at this convention.',
+  })
+  @ApiConflictResponse({
+    description:
+      'An import is running, or the badge number or barcode is already taken.',
+  })
+  @ThrottleExpensive()
+  @Post(':id/attendee/:attendeeId/syncTabletopEvents')
+  async syncTabletopEventsAttendee(
+    @Param('id') id: string,
+    @Param('attendeeId', ParseIntPipe) attendeeId: number,
+    @Body() userData: ImportAttendeesDto,
+  ): Promise<void> {
+    await this.conventionService.syncTabletopEventsAttendee(
+      userData,
+      Number(id),
+      attendeeId,
       this.ctx,
     );
   }

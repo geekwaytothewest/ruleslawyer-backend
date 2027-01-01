@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -28,6 +29,51 @@ const conventionTypeSelect: Prisma.ConventionTypeSelect = {
   content: true,
   organizationId: true,
 };
+
+// What syncTabletopEventsAttendees rejects with, in words for an admin.
+const syncRejections: Record<string, string> = {
+  'Convention missing tteConventionId.':
+    'This convention has no Tabletop.Events convention ID.',
+  'invalid tte session': 'Tabletop.Events did not accept that sign-in.',
+  'no badge types found':
+    'Tabletop.Events has no badge types for this convention.',
+  'no badges found':
+    'Tabletop.Events has no matching badge for this convention.',
+};
+
+/** Turns a failed single-attendee sync into a response the admin can act on. */
+function singleSyncError(ex: any): unknown {
+  if (typeof ex === 'string') {
+    return new BadRequestException(syncRejections[ex] ?? ex);
+  }
+
+  if (
+    ex instanceof Prisma.PrismaClientKnownRequestError &&
+    ex.code === 'P2002'
+  ) {
+    return new ConflictException(
+      'Another attendee already has the badge number or barcode from Tabletop.Events.',
+    );
+  }
+
+  // Never pass the axios error itself on: it carries the credentials.
+  if (ex?.isAxiosError) {
+    const status = ex.response?.status;
+    if (status === 404) {
+      return new BadRequestException(
+        'Tabletop.Events could not find this badge or convention.',
+      );
+    }
+    if (status >= 400 && status < 500) {
+      return new BadRequestException(
+        'Tabletop.Events refused the request. Check the user name, password and API key.',
+      );
+    }
+    return new BadGatewayException('Tabletop.Events is not responding.');
+  }
+
+  return ex;
+}
 
 @Injectable()
 export class ConventionService {
@@ -222,6 +268,56 @@ export class ConventionService {
   }
 
   /**
+   * Syncs one attendee from Tabletop.Events. Unlike a full sync it takes only
+   * a few requests, so it is awaited and its failures reach the caller.
+   */
+  async syncTabletopEventsAttendee(
+    userData: { userName: string; password: string; apiKey: string },
+    conventionId: number,
+    attendeeId: number,
+    ctx: Context,
+  ): Promise<void> {
+    const attendee = await ctx.prisma.attendee.findUnique({
+      where: { id: attendeeId },
+      select: { conventionId: true, tteBadgeId: true, tteBadgeNumber: true },
+    });
+
+    // The guard vouched only for the convention in the path.
+    if (!attendee || attendee.conventionId !== conventionId) {
+      throw new NotFoundException('attendee not found');
+    }
+
+    // Without the id, syncTabletopEventsAttendees would sync everyone.
+    if (!attendee.tteBadgeId || attendee.tteBadgeNumber === null) {
+      throw new BadRequestException(
+        "This attendee didn't come from Tabletop.Events.",
+      );
+    }
+
+    if (this.importInProgress) {
+      throw new ConflictException(
+        'An attendee import is already running. Try again when it finishes.',
+      );
+    }
+
+    try {
+      await this.syncTabletopEventsAttendees(
+        {
+          userName: userData.userName,
+          password: userData.password,
+          apiKey: userData.apiKey,
+          tteBadgeId: attendee.tteBadgeId,
+          tteBadgeNumber: attendee.tteBadgeNumber,
+        },
+        conventionId,
+        ctx,
+      );
+    } catch (ex) {
+      throw singleSyncError(ex);
+    }
+  }
+
+  /**
    * Background launcher for importAttendeesCSV. The controller must read the
    * uploaded file into a buffer before calling this (the request body can't be
    * read after we return). Mirrors startImportAttendees otherwise.
@@ -372,14 +468,14 @@ export class ConventionService {
           this.logger.log(
             `Getting badge for tteBadgeId=${userData.tteBadgeId}`,
           );
-          tteBadges.push(
-            await this.tteService.getBadge(
-              convention.tteConventionId,
-              userData.tteBadgeNumber,
-              userData.tteBadgeId,
-              session,
-            ),
+          // Null when the badge isn't the one asked for at this convention.
+          const badge = await this.tteService.getBadge(
+            convention.tteConventionId,
+            userData.tteBadgeNumber,
+            userData.tteBadgeId,
+            session,
           );
+          if (badge) tteBadges.push(badge);
         } else {
           this.logger.log(
             `Getting badge list for tteConventionId=${convention.tteConventionId}`,
@@ -786,6 +882,7 @@ export class ConventionService {
         { badgeLastName: { contains: filter, mode: 'insensitive' } },
         { badgeFirstName: { contains: filter, mode: 'insensitive' } },
         { legalName: { contains: filter, mode: 'insensitive' } },
+        { badgeNumber: { contains: filter, mode: 'insensitive' } },
       ];
 
       const search = (filter ?? '')

@@ -49,6 +49,7 @@ the orchestration lives in `ConventionService.importAttendees`
 | Route                                                  | Notes                                                   |
 | ------------------------------------------------------ | ------------------------------------------------------- |
 | `POST /convention/:id/importAttendees`                 | Current endpoint. Full convention sync.                 |
+| `POST /con/:id/attendee/:attendeeId/syncTabletopEvents` | Syncs one attendee, by the TTE ids already on their record. |
 | `PUT  /legacy/org/:orgId/con/:conId/attendees/sync/tabletopEvents` | Legacy endpoint; can also sync a single badge (`tteBadgeNumber` + `tteBadgeId` in the body). |
 
 Both delegate to `ConventionService.startImportAttendees`.
@@ -64,6 +65,11 @@ page/badge progress).
 A module-level `importInProgress` flag guards against overlapping runs: both TTE
 and CSV imports write attendees to a convention, so only one import may run at a
 time. A second attempt is rejected with **409**.
+
+The single-attendee route is the exception. It needs only a few requests, so it
+waits for the sync and returns **204**, or an error saying what went wrong (e.g.
+a refused sign-in). It doesn't set the flag, but is rejected with **409** while
+an import is running.
 
 ### Rate limiting
 
@@ -83,9 +89,8 @@ import into roughly 30–90 requests. The per-badge path
 3. `getBadgeTypes(tteConventionId, session)` — paged; bail if none
    (`no badge types found`).
 4. Fetch badges:
-   - **Single badge** (legacy path, when `tteBadgeId` is supplied):
-     `getBadge(...)`, which also verifies the badge's `badge_number` and
-     `convention_id` match.
+   - **Single badge** (when `tteBadgeId` is supplied): `getBadge(...)`, which
+     also verifies the badge's `badge_number` and `convention_id` match.
    - **Full sync**: `getBadges(tteConventionId, session)` — paged, 100/page.
    - Bail if no badges (`no badges found`).
 5. Fetch sold products (one sweep for full sync, per-badge for single) and group
