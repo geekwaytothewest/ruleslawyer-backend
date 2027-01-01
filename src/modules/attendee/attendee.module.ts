@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from 'nestjs-http-promise';
-import { PrismaService } from '../../services/prisma/prisma.service';
+import { PrismaModule } from '../prisma/prisma.module';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 import { AttendeeController } from '../../controllers/attendee/attendee.controller';
 import { AttendeeGuard } from '../../guards/attendee/attendee.guard';
@@ -14,11 +14,10 @@ import { GameService } from '../../services/game/game.service';
 import { BoardGameGeekService } from '../../services/boardgamegeek/boardgamegeek.service';
 
 @Module({
-  imports: [CopyModule, HttpModule],
+  imports: [PrismaModule, CopyModule, HttpModule],
   controllers: [AttendeeController],
   providers: [
     AttendeeService,
-    PrismaService,
     AttendeeGuard,
     AttendeeWriteGuard,
     ConventionService,

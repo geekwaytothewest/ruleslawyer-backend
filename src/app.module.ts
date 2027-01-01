@@ -10,7 +10,7 @@ import { HttpModule } from 'nestjs-http-promise';
 import { UserOrganizationPermissionsModule } from './modules/user-organization-permissions/user-organization-permissions.module';
 import { UserConventionPermissionsModule } from './modules/user-convention-permissions/user-convention-permissions.module';
 import { UserService } from './services/user/user.service';
-import { PrismaService } from './services/prisma/prisma.service';
+import { PrismaModule } from './modules/prisma/prisma.module';
 import { GameModule } from './modules/game/game.module';
 import { CopyModule } from './modules/copy/copy.module';
 import { CollectionModule } from './modules/collection/collection.module';
@@ -101,6 +101,7 @@ const routes = [
 
 @Module({
   imports: [
+    PrismaModule,
     RouterModule.register(routes),
     RateLimitModule,
     AuthzModule,
@@ -133,7 +134,7 @@ const routes = [
     }),
   ],
   controllers: [AppController],
-  providers: [AppService, UserService, PrismaService],
+  providers: [AppService, UserService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {}

@@ -2,16 +2,24 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
+/**
+ * Connections this task may open. Prod's database allows about 200, shared by
+ * every task, and a deploy briefly doubles the tasks: 10 tasks use up to 160.
+ * Check that before raising this or the maximum task count (backend.autoScaling
+ * in ruleslawyer-infra).
+ */
+const MAX_CONNECTIONS = 8;
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit {
   constructor() {
     // Prisma 7 connects through a driver adapter instead of the bundled query
     // engine, so the connection string is read here (same DATABASE_URL the
     // engine used previously) and handed to the pg adapter. The adapter owns
-    // its own connection pool; tune/SSL it via this PoolConfig if the deployed
-    // Postgres needs it (e.g. ssl, max).
+    // its own connection pool, configured here.
     const adapter = new PrismaPg({
       connectionString: process.env.DATABASE_URL,
+      max: MAX_CONNECTIONS,
     });
 
     // Cover-art image blobs (Game.coverArt, Copy.coverArtOverride) are large

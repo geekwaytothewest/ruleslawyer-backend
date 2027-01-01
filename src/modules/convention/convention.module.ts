@@ -3,7 +3,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { ConventionController } from '../../controllers/convention/convention.controller';
 import { ConventionService } from '../../services/convention/convention.service';
 import { TabletopeventsService } from '../../services/tabletopevents/tabletopevents.service';
-import { PrismaService } from '../../services/prisma/prisma.service';
+import { PrismaModule } from '../prisma/prisma.module';
 import { AttendeeModule } from '../attendee/attendee.module';
 import { CheckOutModule } from '../check-out/check-out.module';
 import { ConventionReadGuard } from '../../guards/convention/convention-read.guard';
@@ -15,6 +15,7 @@ import { UserConventionPermissionsService } from '../../services/user-convention
 
 @Module({
   imports: [
+    PrismaModule,
     HttpModule,
     AttendeeModule,
     CheckOutModule,
@@ -25,7 +26,6 @@ import { UserConventionPermissionsService } from '../../services/user-convention
   providers: [
     ConventionService,
     TabletopeventsService,
-    PrismaService,
     ConventionReadGuard,
     ConventionWriteGuard,
     // For linking users to attendees. Provided directly rather than imported:

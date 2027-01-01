@@ -2,7 +2,7 @@ import { HttpModule } from 'nestjs-http-promise';
 import { Module, forwardRef } from '@nestjs/common';
 import { OrganizationController } from '../../controllers/organization/organization.controller';
 import { OrganizationService } from '../../services/organization/organization.service';
-import { PrismaService } from '../../services/prisma/prisma.service';
+import { PrismaModule } from '../prisma/prisma.module';
 import { UserOrganizationPermissionsModule } from '../user-organization-permissions/user-organization-permissions.module';
 import { ConventionModule } from '../convention/convention.module';
 import { CollectionModule } from '../collection/collection.module';
@@ -13,6 +13,7 @@ import { GameModule } from '../game/game.module';
 
 @Module({
   imports: [
+    PrismaModule,
     HttpModule,
     forwardRef(() => UserOrganizationPermissionsModule),
     forwardRef(() => ConventionModule),
@@ -21,12 +22,7 @@ import { GameModule } from '../game/game.module';
     GameModule,
   ],
   controllers: [OrganizationController],
-  providers: [
-    OrganizationService,
-    PrismaService,
-    CopyService,
-    ConventionTypeService,
-  ],
+  providers: [OrganizationService, CopyService, ConventionTypeService],
   exports: [OrganizationService],
 })
 export class OrganizationModule {}

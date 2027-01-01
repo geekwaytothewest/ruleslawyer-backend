@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from '../../services/prisma/prisma.service';
+import { PrismaModule } from '../prisma/prisma.module';
 import { AttendeeModule } from '../attendee/attendee.module';
 import { CheckOutService } from '../../services/check-out/check-out.service';
 import { CopyModule } from '../copy/copy.module';
@@ -12,11 +12,10 @@ import { GameService } from '../../services/game/game.service';
 import { BoardGameGeekService } from '../../services/boardgamegeek/boardgamegeek.service';
 
 @Module({
-  imports: [AttendeeModule, CopyModule, HttpModule],
+  imports: [PrismaModule, AttendeeModule, CopyModule, HttpModule],
   controllers: [],
   providers: [
     CheckOutService,
-    PrismaService,
     CheckOutGuard,
     ConventionService,
     OrganizationService,
