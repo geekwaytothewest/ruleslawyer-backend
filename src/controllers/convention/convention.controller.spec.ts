@@ -659,6 +659,7 @@ describe('ConventionController', () => {
           email: null,
           pronouns: { connect: { id: 4 } },
           user: { disconnect: true },
+          tteBadgeNumber: null,
         },
       });
     });

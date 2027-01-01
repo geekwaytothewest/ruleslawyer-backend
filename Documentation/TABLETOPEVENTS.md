@@ -120,7 +120,23 @@ import into roughly 30–90 requests. The per-badge path
 unique key
 ([attendee.service.ts](../src/services/attendee/attendee.service.ts)). Re-running
 a sync therefore updates existing attendees in place rather than duplicating
-them, so it is safe to sync repeatedly as registrations change.
+them, so it is safe to sync repeatedly as registrations change. An update does
+overwrite names, email, pronouns, badge number and barcode edited here.
+
+### Disconnected attendees
+
+Transferring a badge, or replacing a lost one, clears `tteBadgeNumber` and keeps
+`tteBadgeId` (on both badges, for a replacement), since TTE still has the
+original person. Admins can do the same from the attendee editor to protect
+on-site edits (`disconnectTte` on `PUT /attendee/:id`). These attendees no longer
+sync:
+
+- A full sync skips any badge whose `tteBadgeId` is on an attendee with no
+  `tteBadgeNumber`. The logs say how many were skipped.
+- Syncing just that attendee is rejected with **400**.
+
+Badges transferred or replaced before this was added still have their number, so
+a sync overwrites them.
 
 ## Relationship to CSV import
 

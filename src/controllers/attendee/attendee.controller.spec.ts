@@ -118,6 +118,23 @@ describe('AttendeeController', () => {
       });
     });
 
+    it.each([
+      [true, { tteBadgeNumber: null }],
+      [false, {}],
+    ])(
+      'maps disconnectTte: %s onto the badge number only',
+      async (disconnectTte, expected) => {
+        mockCtx.prisma.attendee.update.mockResolvedValue(attendee);
+
+        await controller.updateAttendee('5', { disconnectTte });
+
+        expect(mockCtx.prisma.attendee.update).toHaveBeenCalledWith({
+          where: { id: 5 },
+          data: expected,
+        });
+      },
+    );
+
     it('clears pronouns and email when sent null / empty', async () => {
       mockCtx.prisma.attendee.update.mockResolvedValue(attendee);
 

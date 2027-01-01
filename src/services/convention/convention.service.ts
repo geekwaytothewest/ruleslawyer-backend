@@ -290,7 +290,9 @@ export class ConventionService {
     // Without the id, syncTabletopEventsAttendees would sync everyone.
     if (!attendee.tteBadgeId || attendee.tteBadgeNumber === null) {
       throw new BadRequestException(
-        "This attendee didn't come from Tabletop.Events.",
+        attendee.tteBadgeId
+          ? 'This attendee was disconnected from Tabletop.Events.'
+          : "This attendee didn't come from Tabletop.Events.",
       );
     }
 
@@ -592,11 +594,15 @@ export class ConventionService {
         }
 
         this.logger.log(`Syncing ${attendees?.length} attendees`);
+        let skipped = 0;
         for (const a of attendees) {
-          await this.attendeeService.syncAttendee(a, ctx);
+          const synced = await this.attendeeService.syncAttendee(a, ctx);
+          if (synced === null) skipped++;
         }
 
-        this.logger.log(`Synced ${attendees?.length} attendees`);
+        this.logger.log(
+          `Synced ${attendees.length - skipped} attendees, skipped ${skipped} disconnected from Tabletop.Events`,
+        );
         return resolve(attendees.length);
       } catch (ex) {
         let message = '';

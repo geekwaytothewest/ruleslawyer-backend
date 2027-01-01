@@ -46,9 +46,34 @@ export class AttendeeService {
     }
   }
 
+  /**
+   * Creates or updates an attendee from Tabletop.Events. Resolves null, changing
+   * nothing, when they were disconnected from it here.
+   */
   async syncAttendee(data: Prisma.AttendeeCreateInput, ctx: Context) {
     try {
       this.logger.log(`Syncing attendee with ${attendeeLogIds(data)}`);
+
+      // Transferring, replacing or disconnecting a badge clears its
+      // tteBadgeNumber but keeps the id. Without this check the upsert would find no match, and try to
+      // create a second attendee with the same badge number.
+      if (data.tteBadgeId) {
+        const detached = await ctx.prisma.attendee.findFirst({
+          where: {
+            conventionId: Number(data.convention.connect?.id),
+            tteBadgeId: data.tteBadgeId,
+            tteBadgeNumber: null,
+          },
+          select: { id: true },
+        });
+        if (detached) {
+          this.logger.log(
+            `Skipping attendee disconnected from TTE with id=${detached.id}`,
+          );
+          return null;
+        }
+      }
+
       // Keep the existing registration code when re-syncing an attendee.
       const updateData = { ...data };
       delete updateData.registrationCode;
@@ -359,6 +384,8 @@ export class AttendeeService {
           user: {
             disconnect: true,
           },
+          // Tabletop.Events still has the original person. See syncAttendee.
+          tteBadgeNumber: null,
         },
       });
     } catch (ex) {
@@ -445,6 +472,9 @@ export class AttendeeService {
             // person isn't split across two records.
             userId: null,
             email: null,
+            // Stop syncing both badges: Tabletop.Events doesn't know about the
+            // replacement. See syncAttendee.
+            tteBadgeNumber: null,
           },
         });
 
@@ -469,6 +499,7 @@ export class AttendeeService {
             pronouns: oldBadge.pronounsId
               ? { connect: { id: oldBadge.pronounsId } }
               : { disconnect: true },
+            tteBadgeNumber: null,
           },
         });
 

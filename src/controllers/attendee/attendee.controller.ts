@@ -83,6 +83,11 @@ export class AttendeeController {
       checkedIn: data.checkedIn,
     };
 
+    // The id stays, so a full sync knows to skip them. See syncAttendee.
+    if (data.disconnectTte) {
+      update.tteBadgeNumber = null;
+    }
+
     if (data.pronounsId !== undefined) {
       update.pronouns =
         data.pronounsId === null

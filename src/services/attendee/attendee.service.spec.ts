@@ -218,7 +218,7 @@ describe('AttendeeService', () => {
         ctx,
       );
 
-      expect(attendee.id).toBe(1);
+      expect(attendee?.id).toBe(1);
       expect(mockCtx.prisma.attendee.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -233,6 +233,44 @@ describe('AttendeeService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('syncAttendee with a Tabletop.Events id', () => {
+    const data = {
+      badgeName: 'Ada',
+      badgeFirstName: 'Ada',
+      badgeLastName: 'Lovelace',
+      legalName: 'Ada Lovelace',
+      badgeNumber: '2610012',
+      barcode: '*2610012*',
+      tteBadgeNumber: 12,
+      tteBadgeId: 'badge-a',
+      convention: { connect: { id: 1 } },
+    };
+
+    it('leaves a transferred or replaced badge alone', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue({ id: 5 } as any);
+
+      await expect(service.syncAttendee(data, ctx)).resolves.toBeNull();
+
+      expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            conventionId: 1,
+            tteBadgeId: 'badge-a',
+            tteBadgeNumber: null,
+          },
+        }),
+      );
+      expect(mockCtx.prisma.attendee.upsert).not.toHaveBeenCalled();
+    });
+
+    it('syncs any other badge', async () => {
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(null);
+      mockCtx.prisma.attendee.upsert.mockResolvedValue({ id: 5 } as any);
+
+      await expect(service.syncAttendee(data, ctx)).resolves.toEqual({ id: 5 });
     });
   });
 
@@ -321,6 +359,10 @@ describe('AttendeeService', () => {
 
       // The previous holder's account link is dropped.
       expect(call.data.user).toEqual({ disconnect: true });
+
+      // Syncing stops, but the id stays so a full sync knows to skip it.
+      expect(call.data.tteBadgeNumber).toBeNull();
+      expect(call.data).not.toHaveProperty('tteBadgeId');
     });
 
     it('connects free-text pronouns to an existing row case-insensitively', async () => {
@@ -423,6 +465,26 @@ describe('AttendeeService', () => {
   });
 
   describe('replaceBadge', () => {
+    it('stops both badges syncing, keeping their ids', async () => {
+      runTransaction();
+      mockCtx.prisma.attendee.findUnique
+        .mockResolvedValueOnce(oldBadge as any)
+        .mockResolvedValueOnce(blankBadge as any);
+
+      await service.replaceBadge(
+        1,
+        { fromBadgeNumber: '1', toBadgeNumber: '2' },
+        ctx,
+      );
+
+      const updates = mockCtx.prisma.attendee.update.mock.calls;
+      expect(updates).toHaveLength(2);
+      for (const [{ data }] of updates) {
+        expect(data.tteBadgeNumber).toBeNull();
+        expect(data).not.toHaveProperty('tteBadgeId');
+      }
+    });
+
     const oldBadge = {
       id: 1,
       badgeFirstName: 'Real',

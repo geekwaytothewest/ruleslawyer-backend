@@ -849,7 +849,7 @@ describe('ConventionService', () => {
         BadRequestException,
       ],
       [
-        'has no Tabletop.Events badge number',
+        'was disconnected from Tabletop.Events',
         { conventionId: 3, tteBadgeId: 'badge-a', tteBadgeNumber: null },
         BadRequestException,
       ],

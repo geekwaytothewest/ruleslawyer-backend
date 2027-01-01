@@ -83,4 +83,12 @@ export class UpdateAttendeeDto {
   @IsOptional()
   @IsBoolean()
   checkedIn?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "True stops Tabletop.Events syncs from changing this attendee. Can't be undone here.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  disconnectTte?: boolean;
 }
