@@ -40,8 +40,9 @@ export class ConventionKioskGuard implements CanActivate {
       return false;
     }
 
-    const con = await this.conventionService.conventionWithUsers(
+    const con = await this.conventionService.conventionWithUser(
       { id: conId },
+      user.id,
       this.ctx,
     );
 
@@ -53,8 +54,9 @@ export class ConventionKioskGuard implements CanActivate {
       return true;
     }
 
-    const org = await this.organizationService.organizationWithUsers(
+    const org = await this.organizationService.organizationWithUser(
       { id: con.organizationId },
+      user.id,
       this.ctx,
     );
 

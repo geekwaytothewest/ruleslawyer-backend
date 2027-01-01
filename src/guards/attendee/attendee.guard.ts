@@ -48,10 +48,11 @@ export class AttendeeGuard implements CanActivate {
       return true;
     }
 
-    const convention = await this.conventionService.conventionWithUsers(
+    const convention = await this.conventionService.conventionWithUser(
       {
         id: Number(attendee.conventionId),
       },
+      user.id,
       this.ctx,
     );
 
@@ -63,10 +64,11 @@ export class AttendeeGuard implements CanActivate {
       return true;
     }
 
-    const organization = await this.organizationService.organizationWithUsers(
+    const organization = await this.organizationService.organizationWithUser(
       {
         id: Number(convention?.organizationId),
       },
+      user.id,
       this.ctx,
     );
 

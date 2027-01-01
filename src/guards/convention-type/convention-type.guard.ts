@@ -50,10 +50,11 @@ export class ConventionTypeGuard implements CanActivate {
     type OrgWithUsers = Prisma.OrganizationGetPayload<typeof orgWithUsers>;
 
     const org: OrgWithUsers =
-      await this.organizationService.organizationWithUsers(
+      await this.organizationService.organizationWithUser(
         {
           id: Number(conType?.organizationId),
         },
+        user.id,
         this.ctx,
       );
 

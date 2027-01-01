@@ -49,10 +49,11 @@ export class OrganizationWriteGuard implements CanActivate {
     type OrgWithUsers = Prisma.OrganizationGetPayload<typeof orgWithUsers>;
 
     const org: OrgWithUsers =
-      await this.organizationService.organizationWithUsers(
+      await this.organizationService.organizationWithUser(
         {
           id: Number(orgId),
         },
+        user.id,
         this.ctx,
       );
 

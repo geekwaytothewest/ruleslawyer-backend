@@ -44,10 +44,11 @@ export class GameGuard implements CanActivate {
       return false;
     }
 
-    const organization = await this.organizationService.organizationWithUsers(
+    const organization = await this.organizationService.organizationWithUser(
       {
         id: game.organizationId,
       },
+      user.id,
       this.ctx,
     );
 

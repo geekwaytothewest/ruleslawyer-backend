@@ -137,10 +137,11 @@ export class CopyGuard implements CanActivate {
       return true;
     }
 
-    const organization = await this.organizationService.organizationWithUsers(
+    const organization = await this.organizationService.organizationWithUser(
       {
         id: copy.organizationId,
       },
+      user.id,
       this.ctx,
     );
 

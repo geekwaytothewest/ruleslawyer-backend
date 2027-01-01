@@ -50,10 +50,11 @@ export class PrizeEntryGuard implements CanActivate {
       return false;
     }
 
-    const convention = await this.conventionService.conventionWithUsers(
+    const convention = await this.conventionService.conventionWithUser(
       {
         id: Number(conventionId),
       },
+      user.id,
       this.ctx,
     );
 
@@ -71,10 +72,11 @@ export class PrizeEntryGuard implements CanActivate {
 
     // Org-level staff is checked before falling back to the convention
     // attendee role, so someone who is both is treated as staff.
-    const organization = await this.organizationService.organizationWithUsers(
+    const organization = await this.organizationService.organizationWithUser(
       {
         id: Number(organizationId),
       },
+      user.id,
       this.ctx,
     );
 

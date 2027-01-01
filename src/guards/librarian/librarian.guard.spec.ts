@@ -6,11 +6,11 @@ import { PrismaService } from '../../services/prisma/prisma.service';
 import { LibrarianGuard } from './librarian.guard';
 
 describe('LibrarianGuard', () => {
-  const conventionWithUsers = jest.fn();
-  const organizationWithUsers = jest.fn();
+  const conventionWithUser = jest.fn();
+  const organizationWithUser = jest.fn();
   const guard = new LibrarianGuard(
-    { conventionWithUsers } as unknown as ConventionService,
-    { organizationWithUsers } as unknown as OrganizationService,
+    { conventionWithUser } as unknown as ConventionService,
+    { organizationWithUser } as unknown as OrganizationService,
     {} as PrismaService,
   );
 
@@ -37,12 +37,12 @@ describe('LibrarianGuard', () => {
     organization?: object[];
     ownerId?: number;
   }) => {
-    conventionWithUsers.mockResolvedValue({
+    conventionWithUser.mockResolvedValue({
       id: 3,
       organizationId: 7,
       users: convention,
     });
-    organizationWithUsers.mockResolvedValue({
+    organizationWithUser.mockResolvedValue({
       id: 7,
       ownerId,
       users: organization,
@@ -70,7 +70,7 @@ describe('LibrarianGuard', () => {
 
   it('checks the organization the convention belongs to', async () => {
     await activate({ id: 9 });
-    expect(organizationWithUsers.mock.calls[0][0]).toEqual({ id: 7 });
+    expect(organizationWithUser.mock.calls[0][0]).toEqual({ id: 7 });
   });
 
   it('lets in super admins', async () => {
@@ -103,17 +103,17 @@ describe('LibrarianGuard', () => {
   });
 
   it('keeps everyone out of a missing convention', async () => {
-    conventionWithUsers.mockResolvedValue(null);
+    conventionWithUser.mockResolvedValue(null);
     await expect(activate({ id: 9 })).resolves.toBe(false);
   });
 
   it('keeps out non-staff when the organization is missing', async () => {
-    organizationWithUsers.mockResolvedValue(null);
+    organizationWithUser.mockResolvedValue(null);
     await expect(activate({ id: 9 })).resolves.toBe(false);
   });
 
   it('rejects a bad convention id without querying', async () => {
     await expect(activate({ id: 9 }, 'abc')).resolves.toBe(false);
-    expect(conventionWithUsers).not.toHaveBeenCalled();
+    expect(conventionWithUser).not.toHaveBeenCalled();
   });
 });

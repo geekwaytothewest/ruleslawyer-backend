@@ -71,6 +71,7 @@ Boot only the services you need with one or more profiles.
 | `admin`      | Admin                                     |
 | `librarian`  | Librarian                                 |
 | `playandwin` | Play and Win                              |
+| `loadtest`   | A separate backend and database, and a load test of them. Not part of `all`; see [loadtest/README.md](loadtest/README.md) |
 
 Example — boot just the backend (with its database) and the admin frontend:
 
