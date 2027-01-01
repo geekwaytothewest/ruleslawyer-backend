@@ -67,6 +67,14 @@ describe('CollectionService', () => {
       expect(gameArgs.take).toBe(500);
       expect(gameArgs.skip).toBe(500);
 
+      // Phones refetch this every minute, so it must stay small.
+      expect(gameArgs.omit).toEqual(
+        expect.objectContaining({ longDescription: true }),
+      );
+      expect(gameArgs.include.copies.include.game).toEqual({
+        select: { id: true, name: true },
+      });
+
       expect(result.games).toEqual([{ id: 1, copies: [] }]);
       expect(result.total).toBe(2500);
       expect(result.page).toBe(2);

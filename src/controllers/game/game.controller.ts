@@ -26,6 +26,7 @@ import {
 import { FastifyReply } from 'fastify';
 import { COVER_CACHE_CONTROL, detectImageMime } from '../../utils/image-mime';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { gameListOmit, listedCopyGameSelect } from '../../utils/game-list';
 import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { GameEntity } from '../../common/entities/game.entity';
 import { GameWithCopiesEntity } from '../../common/entities/game-with-copies.entity';
@@ -143,7 +144,11 @@ export class GameController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @ApiOkResponse({ type: PaginatedGamesDto })
+  @ApiOkResponse({
+    type: PaginatedGamesDto,
+    description:
+      "Games without their descriptions or credits; each copy's game has only its id and name.",
+  })
   @Get('/withCopies')
   async getGamesWithCopies(
     @User() user: any,
@@ -153,10 +158,11 @@ export class GameController {
     @Query('page') page: string,
   ) {
     const query: Prisma.GameFindManyArgs = {
+      omit: gameListOmit,
       include: {
         copies: {
           include: {
-            game: true,
+            game: listedCopyGameSelect,
           },
           where: {
             collection: {

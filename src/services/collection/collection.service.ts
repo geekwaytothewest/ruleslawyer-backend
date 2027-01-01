@@ -14,6 +14,7 @@ import { Collection, Copy, Prisma } from '@prisma/client';
 import { CopyService } from '../copy/copy.service';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { gameListOmit, listedCopyGameSelect } from '../../utils/game-list';
 import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { ShortCache } from '../../utils/short-cache';
 
@@ -111,16 +112,16 @@ export class CollectionService {
     const collection: any = await ctx.prisma.collection.findUnique(query);
 
     const gameQuery: Prisma.GameFindManyArgs = {
+      omit: gameListOmit,
       include: {
         copies: {
           include: {
-            game: true,
+            game: listedCopyGameSelect,
           },
           where: {
             collectionId: id,
           },
         },
-        _count: true,
       },
       where: {
         copies: {

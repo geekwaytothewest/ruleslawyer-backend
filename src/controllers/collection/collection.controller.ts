@@ -76,7 +76,7 @@ export class CollectionController {
   @UseGuards(JwtAuthGuard, CollectionReadGuard)
   @ApiOkResponse({
     description:
-      'Paginated copies for the collection, grouped by game. Without a filter, may be up to 10 seconds old.',
+      "Paginated copies for the collection, grouped by game. Games come without their descriptions or credits, and each copy's game has only its id and name. Without a filter, may be up to 10 seconds old.",
   })
   @ApiQuery({
     name: 'fresh',

@@ -191,6 +191,13 @@ describe('GameController', () => {
       const args = mockCtx.prisma.game.findMany.mock.calls[0][0] as any;
       // withLatestCheckOuts adds the latest one.
       expect(args.include.copies.include.checkOuts).toBeUndefined();
+
+      expect(args.omit).toEqual(
+        expect.objectContaining({ longDescription: true }),
+      );
+      expect(args.include.copies.include.game).toEqual({
+        select: { id: true, name: true },
+      });
     });
 
     it('should compute skip from the page number and report hasMore', async () => {
