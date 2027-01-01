@@ -128,11 +128,15 @@ Each client entry sets:
   per-client table below).
 - **`allowed_logout_urls`** — the post-logout return URL.
 - **`web_origins`** — the app's origin (also the CORS allow-list, step 4).
-- **`grant_types`** — `authorization_code` (+ `refresh_token` for the SPAs).
+- **`grant_types`** — `authorization_code` (+ `refresh_token` for the SPAs and
+  `ruleslawyer-frontend`).
 
 The SPAs enable refresh tokens with `localStorage` caching
 (`useRefreshTokens: true`, `cacheLocation: 'localstorage'`), so each carries a
-`refresh_token` block with `rotation_type: rotating`.
+`refresh_token` block with `rotation_type: rotating`. `ruleslawyer-frontend` keeps
+its refresh token server-side in the encrypted session cookie and authenticates
+with a client secret, so it uses `rotation_type: non-rotating`: parallel refreshes
+then can't trip reuse detection and sign the user out.
 
 ### Per-client URL/value reference
 
@@ -161,7 +165,8 @@ placeholders in `tenant.yaml`.
 These are still requested by the client code, but the backend does not use them
 for authorization (see step 1) — they have no effect on what a user may do.
 
-- **ruleslawyer-frontend / Swagger UI:** `openid profile email`.
+- **ruleslawyer-frontend:** `openid profile email offline_access` (the SDK default).
+- **Swagger UI:** `openid profile email`.
 - **board-game-admin:** `openid offline_access profile`.
 - **librarian:** `openid offline_access profile`.
 - **play-prize-entry:** `openid offline_access`.
