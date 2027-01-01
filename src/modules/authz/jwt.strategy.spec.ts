@@ -310,7 +310,7 @@ describe('JwtStrategy', () => {
     const serviceUser = {
       id: 5,
       email: 'picker@example.com',
-      name: 'P&W picker',
+      name: 'Play and Win picker',
       username: null,
       superAdmin: false,
       pronounsId: null,

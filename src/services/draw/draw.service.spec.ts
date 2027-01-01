@@ -79,7 +79,7 @@ describe('DrawService', () => {
     ).rejects.toThrow('nothing to draw');
   });
 
-  it('draws door prizes from badges, even while Play & Win is open', async () => {
+  it('draws door prizes from badges, even while Play and Win is open', async () => {
     mockCollection({ convention: { playAndWinOpen: true } });
     mockCtx.prisma.draw.findFirst.mockResolvedValue(null);
     mockEntries();

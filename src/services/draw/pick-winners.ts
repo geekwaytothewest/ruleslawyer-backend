@@ -24,7 +24,7 @@ function shuffle<T>(items: readonly T[], random: RandomInt): T[] {
 }
 
 /**
- * The "old school" Play & Win pick: for each copy, pick a random play of its
+ * The "old school" Play and Win pick: for each copy, pick a random play of its
  * game, then a random player from that play. Plays count per game, so every
  * copy of a game draws from the same plays.
  *

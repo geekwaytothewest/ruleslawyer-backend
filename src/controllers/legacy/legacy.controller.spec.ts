@@ -2916,7 +2916,7 @@ describe('LegacyController', () => {
     });
   });
 
-  // Attendees must not read the full Play & Win plays and games lists.
+  // Attendees must not read the full Play and Win plays and games lists.
   describe('prize draw gate wiring', () => {
     it.each([
       'getPlays',

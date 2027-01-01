@@ -12,7 +12,7 @@ export class CopyWithGameEntity extends CopyEntity {
 }
 
 // A Copy with its game and its collection. The collection says whether a play
-// of this copy counts toward Play & Win (allowWinning).
+// of this copy counts toward Play and Win (allowWinning).
 export class CopyWithGameAndCollectionEntity extends CopyWithGameEntity {
   @ApiProperty({ type: () => CollectionEntity })
   collection: CollectionEntity;

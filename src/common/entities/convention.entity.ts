@@ -29,7 +29,7 @@ export class ConventionEntity implements Convention {
   /** Convention id in the external Tabletop.Events system. */
   tteConventionId: string | null;
   /**
-   * Whether Play & Win plays can still be entered or edited. Staff close it
+   * Whether Play and Win plays can still be entered or edited. Staff close it
    * to cut off entries, e.g. before the prize drawing.
    */
   playAndWinOpen: boolean;

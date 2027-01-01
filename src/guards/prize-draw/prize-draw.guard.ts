@@ -5,7 +5,7 @@ import { Context } from '../../services/prisma/context';
 import { PrismaService } from '../../services/prisma/prisma.service';
 
 /**
- * Gates the full Play & Win plays and games lists. Attendees must not see
+ * Gates the full Play and Win plays and games lists. Attendees must not see
  * them (play counts show which games have the fewest entrants), so a person
  * needs an admin role: super admin, convention admin, or the organization's
  * owner or admin. The prize picker, an app client (JwtStrategy marks it with

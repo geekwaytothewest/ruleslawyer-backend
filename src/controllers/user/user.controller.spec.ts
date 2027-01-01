@@ -261,7 +261,7 @@ describe('UserController', () => {
       pronounsId: null,
     };
 
-    // A checked-in, unsubmitted checkout of a Play & Win copy, made on the
+    // A checked-in, unsubmitted checkout of a Play and Win copy, made on the
     // user's badge (attendee 7) at convention 2.
     const entry = (overrides: Record<string, unknown> = {}) =>
       ({
@@ -275,7 +275,7 @@ describe('UserController', () => {
           id: 3,
           gameId: 4,
           game: { id: 4, name: 'Azul', maxPlayers: 4 },
-          collection: { id: 5, name: 'Play & Win', allowWinning: true },
+          collection: { id: 5, name: 'Play and Win', allowWinning: true },
         },
         attendee: {
           id: 7,
@@ -404,12 +404,12 @@ describe('UserController', () => {
 
       it.each([
         [
-          'not a Play & Win game',
+          'not a Play and Win game',
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
         ['no copy linked', { copy: null }],
         [
-          'Play & Win closed',
+          'Play and Win closed',
           {
             attendee: {
               ...entry().attendee,
@@ -420,7 +420,7 @@ describe('UserController', () => {
             },
           },
         ],
-        // Made outside Play & Win, so created submitted with no players.
+        // Made outside Play and Win, so created submitted with no players.
         ['submitted with no play', { submitted: true }],
       ])(
         'refuses to search when the checkout cannot take a play (%s)',
@@ -491,7 +491,7 @@ describe('UserController', () => {
 
       it.each([
         [
-          'not a Play & Win game',
+          'not a Play and Win game',
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
         ['already submitted', { submitted: true }],
@@ -575,11 +575,11 @@ describe('UserController', () => {
 
       it.each([
         [
-          'not a Play & Win game',
+          'not a Play and Win game',
           { copy: { ...entry().copy, collection: { allowWinning: false } } },
         ],
         [
-          'Play & Win closed',
+          'Play and Win closed',
           {
             attendee: {
               ...entry().attendee,
@@ -677,13 +677,13 @@ describe('UserController', () => {
 
       it.each([
         [
-          'not a Play & Win game',
+          'not a Play and Win game',
           {
             copy: { ...entry().copy, collection: { allowWinning: false } },
           },
         ],
         [
-          'Play & Win closed',
+          'Play and Win closed',
           {
             attendee: {
               ...entry().attendee,

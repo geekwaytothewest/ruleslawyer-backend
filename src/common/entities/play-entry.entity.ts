@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CheckOutEntity } from './check-out.entity';
 import {
+  CheckOutWithCopyEntity,
   CopyWithGameAndCollectionEntity,
   PlayConventionEntity,
 } from './check-outs-and-plays.entity';
@@ -40,11 +41,11 @@ export class PlayEntryPlayerEntity {
 }
 
 // One of the user's own checkouts, with what is needed to enter or edit a play
-// for it. Only for a copy in a Play & Win collection
+// for it. Only for a copy in a Play and Win collection
 // (copy.collection.allowWinning), once the copy is checked in (checkIn set). A
 // play is entered once (submitted false until then) and can then be edited:
 // players lists who was entered, in the order entered, and is empty until
-// then. A submitted checkout with no players was made outside Play & Win and
+// then. A submitted checkout with no players was made outside Play and Win and
 // has no play. Used by GET /user/:id/play/:checkOutId.
 export class PlayEntryCheckOutEntity extends CheckOutEntity {
   @ApiProperty({ type: () => CopyWithGameAndCollectionEntity, nullable: true })
@@ -64,4 +65,15 @@ export class PlayerSearchResultEntity {
   attendees: PlayerSearchAttendeeEntity[];
 
   tooBroad: boolean;
+}
+
+// What a badge can enter plays for at a Play and Win kiosk: whose badge it is, and
+// their Play and Win checkouts that are checked in but have no play yet, newest
+// first. Used by GET /playAndWin/con/:conId/checkOuts.
+export class KioskCheckOutsEntity {
+  @ApiProperty({ type: () => PlayerSearchAttendeeEntity })
+  attendee: PlayerSearchAttendeeEntity;
+
+  @ApiProperty({ type: () => CheckOutWithCopyEntity, isArray: true })
+  checkOuts: CheckOutWithCopyEntity[];
 }

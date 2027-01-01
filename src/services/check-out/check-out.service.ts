@@ -423,7 +423,7 @@ export class CheckOutService {
   }
 
   // Check a prize entry before it is saved. The checkout must belong to the
-  // scope's convention (and, for attendee-only callers, to them), Play & Win
+  // scope's convention (and, for attendee-only callers, to them), Play and Win
   // must still be open there, and the checkout must be checked in; to submit,
   // it must not be submitted yet, and to edit, it must already have a play. The players must be 1 to maxPlayers + 1 distinct
   // attendees of the convention, rated at most 5. Sets each player's
@@ -476,11 +476,11 @@ export class CheckOutService {
       return Promise.reject(new ForbiddenException('not your checkout'));
     }
 
-    // Closing Play & Win cuts off entries and edits for everyone, staff
+    // Closing Play and Win cuts off entries and edits for everyone, staff
     // included; reopening it allows a late fix.
     if (!checkOut.attendee.convention.playAndWinOpen) {
       this.logger.error(
-        `Attempt to ${action} play with checkoutId=${checkOutId} while Play & Win is closed for conventionId=${scope.conventionId}`,
+        `Attempt to ${action} play with checkoutId=${checkOutId} while Play and Win is closed for conventionId=${scope.conventionId}`,
       );
       return Promise.reject(new ConflictException('play and win closed'));
     }
@@ -497,7 +497,7 @@ export class CheckOutService {
       return Promise.reject(new ConflictException('already submitted'));
     }
 
-    // A checkout outside Play & Win when it was made is created submitted with
+    // A checkout outside Play and Win when it was made is created submitted with
     // no players, so being submitted alone doesn't mean there is a play.
     if (action === 'edit' && !(checkOut.submitted && checkOut._count.players)) {
       this.logger.error(
@@ -541,7 +541,7 @@ export class CheckOutService {
       return Promise.reject(new BadRequestException('duplicate player'));
     }
 
-    // Every player must be an attendee of this convention: the P&W picker
+    // Every player must be an attendee of this convention: the Play and Win picker
     // keys players by badge number, which is only unique per convention.
     const validPlayers = await ctx.prisma.attendee.count({
       where: {
@@ -606,7 +606,7 @@ export class CheckOutService {
             {
               // Badge numbers are only unique per convention, and attendee-only
               // callers may only list their own badge's checkouts.
-              // Nothing can be entered once Play & Win is closed.
+              // Nothing can be entered once Play and Win is closed.
               attendee: {
                 badgeNumber: attendeeBadgeNumber,
                 conventionId: Number(scope.conventionId),

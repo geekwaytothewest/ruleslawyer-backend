@@ -1098,6 +1098,26 @@ describe('AttendeeService', () => {
       });
     });
 
+    // Matching on a null userId would count everyone without an account.
+    it('goes by the badge when there is no user', async () => {
+      mockCtx.prisma.attendee.findMany.mockResolvedValue([]);
+
+      await service.previousPlayers(2, null, 7, ctx);
+
+      expect(
+        mockCtx.prisma.attendee.findMany.mock.calls[0][0]?.where?.players,
+      ).toEqual({
+        some: {
+          checkOut: {
+            OR: [
+              { attendee: { id: 7 } },
+              { players: { some: { attendee: { id: 7 } } } },
+            ],
+          },
+        },
+      });
+    });
+
     it('orders by plays together, then name, returning only id, badge name and number', async () => {
       mockCtx.prisma.attendee.findMany.mockResolvedValue([
         tablemate(1, 'Charles Babbage', 1),
