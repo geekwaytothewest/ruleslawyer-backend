@@ -370,7 +370,7 @@ export class ConventionController {
     return { success: true, badgeName: attendee.badgeName };
   }
 
-  // Sets whether an attendee can win Play & Win draws. It has its own
+  // Sets whether an attendee can win Play and Win draws. It has its own
   // route because PUT /attendee/:id rejects this flag.
   @UseGuards(JwtAuthGuard, ConventionAdminGuard)
   @UsePipes(

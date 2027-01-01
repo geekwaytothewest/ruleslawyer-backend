@@ -183,7 +183,7 @@ export class UserController {
   @ApiOkResponse({
     type: PlayEntryCheckOutEntity,
     description:
-      "One of the user's checkouts, for entering a play: its copy, game and collection (allowWinning says whether it counts toward Play & Win), and the user's badge on it with its convention.",
+      "One of the user's checkouts, for entering a play: its copy, game and collection (allowWinning says whether it counts toward Play and Win), and the user's badge on it with its convention.",
   })
   @ApiNotFoundResponse({
     description:
@@ -210,7 +210,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take players: not a Play & Win game, or Play & Win is closed at its convention.',
+      'The checkout cannot take players: not a Play and Win game, or Play and Win is closed at its convention.',
   })
   @Get(':id/play/:checkOutId/attendees')
   async searchPlayers(
@@ -245,7 +245,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take players: not a Play & Win game, or Play & Win is closed at its convention.',
+      'The checkout cannot take players: not a Play and Win game, or Play and Win is closed at its convention.',
   })
   @Get(':id/play/:checkOutId/previous-players')
   async previousPlayers(
@@ -278,7 +278,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take a play: not a Play & Win game, Play & Win is closed at its convention, not checked in, or already submitted.',
+      'The checkout cannot take a play: not a Play and Win game, Play and Win is closed at its convention, not checked in, or already submitted.',
   })
   @Post(':id/play/:checkOutId')
   async submitPlay(
@@ -320,7 +320,7 @@ export class UserController {
   })
   @ApiConflictResponse({
     description:
-      'The checkout has no play to edit: not a Play & Win game, Play & Win is closed at its convention, not checked in, or not submitted yet.',
+      'The checkout has no play to edit: not a Play and Win game, Play and Win is closed at its convention, not checked in, or not submitted yet.',
   })
   @Put(':id/play/:checkOutId')
   async editPlay(

@@ -14,7 +14,7 @@ import { CheckOutService } from '../check-out/check-out.service';
 import { Context } from '../prisma/context';
 
 /**
- * The Play & Win kiosk at a convention, where attendees enter plays by badge
+ * The Play and Win kiosk at a convention, where attendees enter plays by badge
  * number. The signed-in user is the kiosk, so everything is limited to its
  * convention rather than to the user's own badges.
  */

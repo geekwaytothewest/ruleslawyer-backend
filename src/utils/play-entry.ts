@@ -4,7 +4,7 @@ import { PlayEntryCheckOutEntity } from '../common/entities/play-entry.entity';
 import { SubmitPlayDto } from '../controllers/user/dto/submit-play.dto';
 
 // Shared by the two ways to enter a play: attendees for their own checkouts
-// (/user/:id/play) and the Play & Win kiosk (/playAndWin).
+// (/user/:id/play) and the Play and Win kiosk (/playAndWin).
 
 // What entering or editing a play needs to know about its checkout: its copy,
 // game and collection (allowWinning), the badge on it with its convention, and
@@ -37,10 +37,10 @@ export const playEntryInclude = {
 } satisfies Prisma.CheckOutInclude;
 
 // Players can be entered for a checkout's play, first or as an edit, only
-// for a copy in a Play & Win collection, only while Play & Win is open at its
-// convention, and only once it is checked in. A checkout outside Play & Win
+// for a copy in a Play and Win collection, only while Play and Win is open at its
+// convention, and only once it is checked in. A checkout outside Play and Win
 // when it was made is created submitted with no players: it has no play to
-// enter or edit, even if its collection has joined Play & Win since.
+// enter or edit, even if its collection has joined Play and Win since.
 // allowCheckedOut skips the check-in rule, for filling out a play early.
 export function assertPlayEnterable(
   checkOut: PlayEntryCheckOutEntity,

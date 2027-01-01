@@ -33,7 +33,7 @@ import { PrismaService } from '../../services/prisma/prisma.service';
 import { SubmitPlayDto } from '../user/dto/submit-play.dto';
 import { KioskCheckOutsDto } from './dto/kiosk-check-outs.dto';
 
-// The Play & Win kiosk at a convention. The play routes match the attendee's
+// The Play and Win kiosk at a convention. The play routes match the attendee's
 // own (/user/:id/play/:checkOutId), except that a play can't be edited here.
 @ApiTags('play-and-win')
 @ApiBearerAuth('jwt')
@@ -55,12 +55,12 @@ export class PlayAndWinController {
   @ApiOkResponse({
     type: KioskCheckOutsEntity,
     description:
-      "The badge's Play & Win checkouts that are checked in but not yet submitted, newest first.",
+      "The badge's Play and Win checkouts that are checked in but not yet submitted, newest first.",
   })
   @ApiNotFoundResponse({
     description: 'No such badge at the convention, or it was reported lost.',
   })
-  @ApiConflictResponse({ description: 'Play & Win is closed.' })
+  @ApiConflictResponse({ description: 'Play and Win is closed.' })
   @Get('checkOuts')
   async checkOuts(
     @Param('conId', ParseIntPipe) conId: number,
@@ -123,7 +123,7 @@ export class PlayAndWinController {
   @ApiNotFoundResponse({ description: 'No such checkout at the convention.' })
   @ApiConflictResponse({
     description:
-      'The checkout cannot take a play: not a Play & Win game, Play & Win is closed, not checked in, or already submitted.',
+      'The checkout cannot take a play: not a Play and Win game, Play and Win is closed, not checked in, or already submitted.',
   })
   @Post('play/:checkOutId')
   async submitPlay(

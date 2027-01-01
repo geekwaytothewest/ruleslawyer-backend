@@ -421,7 +421,7 @@ export class DrawService {
     }
     // Door prizes don't depend on plays, so they can be drawn at any time.
     if (type === DrawType.PLAY_AND_WIN && collection.playAndWinOpen) {
-      throw new ConflictException('close Play & Win entries first');
+      throw new ConflictException('close Play and Win entries first');
     }
   }
 

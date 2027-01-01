@@ -862,7 +862,7 @@ describe('ConventionService', () => {
           },
         ],
         organizationId: 1,
-        collection: { id: 1, name: 'Play & Win', allowWinning: true },
+        collection: { id: 1, name: 'Play and Win', allowWinning: true },
       };
 
       const attendee = {

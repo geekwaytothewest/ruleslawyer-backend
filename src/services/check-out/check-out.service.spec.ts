@@ -48,7 +48,7 @@ describe('CheckOutService', () => {
           },
         ],
         organizationId: 1,
-        collection: { id: 1, name: 'Play & Win', allowWinning: true },
+        collection: { id: 1, name: 'Play and Win', allowWinning: true },
       };
 
       const attendee = {
@@ -102,7 +102,7 @@ describe('CheckOutService', () => {
         }),
       ).resolves.toBeTruthy();
 
-      // A Play & Win copy's checkout waits for its play to be submitted.
+      // A Play and Win copy's checkout waits for its play to be submitted.
       expect(mockCtx.prisma.checkOut.create).toHaveBeenCalledWith({
         data: {
           copyId: 1,
@@ -113,7 +113,7 @@ describe('CheckOutService', () => {
       });
     });
 
-    it('marks a checkout of a copy outside Play & Win as already submitted', async () => {
+    it('marks a checkout of a copy outside Play and Win as already submitted', async () => {
       // Minimal shapes: an available copy in a collection that doesn't allow
       // winning, and an attendee with nothing checked out.
       mockCtx.prisma.copy.findUnique.mockResolvedValue({
@@ -148,7 +148,7 @@ describe('CheckOutService', () => {
       mockCtx.prisma.copy.findUnique.mockResolvedValue({
         id: 2,
         checkOuts: [],
-        collection: { id: 3, name: 'Play & Win', allowWinning: true },
+        collection: { id: 3, name: 'Play and Win', allowWinning: true },
       } as any);
       mockCtx.prisma.attendee.findUnique.mockResolvedValue({
         id: 4,
@@ -668,7 +668,7 @@ describe('CheckOutService', () => {
       ['staff', { conventionId: 1 }],
       ['an attendee', { conventionId: 1, attendeeUserId: 7 }],
     ])(
-      'should fail for %s once Play & Win is closed',
+      'should fail for %s once Play and Win is closed',
       async (_label, scope: PrizeEntryScope) => {
         mockCheckOut({
           attendee: {
@@ -883,7 +883,7 @@ describe('CheckOutService', () => {
       ).rejects.toThrow('not your checkout');
     });
 
-    it('fails once Play & Win is closed', async () => {
+    it('fails once Play and Win is closed', async () => {
       mockCheckOut({
         attendee: {
           id: 1,
@@ -901,7 +901,7 @@ describe('CheckOutService', () => {
 
     it.each([
       ['not submitted yet', { submitted: false, _count: { players: 0 } }],
-      // Made outside Play & Win, so created submitted with no players.
+      // Made outside Play and Win, so created submitted with no players.
       ['submitted with no players', { _count: { players: 0 } }],
     ])('fails if there is no play to edit (%s)', async (_label, overrides) => {
       mockCheckOut(overrides);

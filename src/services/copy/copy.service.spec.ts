@@ -290,7 +290,7 @@ describe('CopyService', () => {
 
       expect(copy?.checkOuts.length).toBe(1);
       expect(copy?.collection.allowWinning).toBe(true);
-      // The collection tells a checkout whether it counts toward Play & Win.
+      // The collection tells a checkout whether it counts toward Play and Win.
       expect(mockCtx.prisma.copy.findUnique).toHaveBeenCalledWith({
         where: { id: 1 },
         include: {

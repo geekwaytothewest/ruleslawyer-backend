@@ -6,7 +6,7 @@ Each attendee at a convention is issued a physical badge carrying two codes:
   library checkouts, prize entries, and game sessions.
 - A **QR code** on the back, scanned by the attendee with their own phone. It
   links the badge to their app account so they can see their badges, checkouts,
-  and plays, and enter Play & Win plays themselves.
+  and plays, and enter Play and Win plays themselves.
 
 The barcode works whether or not the badge is linked to an account.
 

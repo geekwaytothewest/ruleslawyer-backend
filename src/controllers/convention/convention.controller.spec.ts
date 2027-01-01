@@ -275,7 +275,7 @@ describe('ConventionController', () => {
       expect(dto).not.toHaveProperty('organization');
     });
 
-    it('should accept opening or closing Play & Win, as a boolean only', async () => {
+    it('should accept opening or closing Play and Win, as a boolean only', async () => {
       const pipe = new ValidationPipe({ whitelist: true, transform: true });
       const validate = (value: unknown) =>
         pipe.transform(value, { type: 'body', metatype: UpdateConventionDto });

@@ -18,7 +18,7 @@ authenticates through Auth0. The pieces you interact with on the floor:
 | Station            | What it runs                                   | Used by                  |
 | ------------------ | ---------------------------------------------- | ------------------------ |
 | Library checkout   | Librarian frontend (`/legacy/librarian`) + scanner | Library attendants       |
-| Play & Win kiosk   | Rules Lawyer dashboard (`/`), signed in as a kiosk | Attendees (self-serve)   |
+| Play and Win kiosk   | Rules Lawyer dashboard (`/`), signed in as a kiosk | Attendees (self-serve)   |
 | Admin station      | Board-game-admin frontend (`/legacy/admin`) + Rules Lawyer dashboard (`/`)    | Convention admins    |
 | Prize drawings     | Rules Lawyer dashboard (`/`) + label printer   | Convention and organization admins |
 
@@ -41,11 +41,11 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
   expansions. The deployed build can start with this toggle already enabled via
   the `ALWAYS_OVERRIDE_LIMIT` build arg (see the `frontends` repo).
 
-### Play & Win kiosks (one or more)
+### Play and Win kiosks (one or more)
 
 - A kiosk device signed in to the **Rules Lawyer dashboard** (`/`) with an account
   that has the `kiosk` role and no badge. While the convention is running, it
-  opens straight to the Play & Win kiosk
+  opens straight to the Play and Win kiosk
   (`/dashboard/convention/:conId/playandwin`). Geekway uses iPads in
   kiosk/guided-access mode.
 - These are self-serve: attendees record the games they've played so they're
@@ -112,7 +112,7 @@ For each browser-based station:
 ## During the convention
 
 - **Checkouts/check-ins** happen at the library stations via barcode scan.
-- **Play & Win entries** are recorded by attendees at the kiosks throughout the
+- **Play and Win entries** are recorded by attendees at the kiosks throughout the
   event — this data is what the Play and Win drawing uses.
 - **Admins** handle exceptions, attendee/permission issues, and data corrections
   from the admin station.
@@ -147,7 +147,7 @@ Convention admins and organization admins can run, redraw and view drawings.
    the ineligible-players file `pnw-picker` used.
 3. For Play and Win, all kiosk entries are submitted and the games are checked
    back in, as a play only counts once its game is returned. Then turn off
-   **Play & Win open** on the convention. Door prizes can be drawn at any time.
+   **Play and Win open** on the convention. Door prizes can be drawn at any time.
 4. For door prizes, attendees are checked in, as other badges aren't entered.
    Claiming a badge by scanning its QR code checks it in. For anyone without an
    app account, including children under 13, a convention or organization admin
@@ -222,4 +222,4 @@ how it works.
 - `ruleslawyer-infra` — infrastructure, including convention-time scaling, rate limits and alerts.
 - `frontends` repo — the three web apps and their build/runtime config.
 - `ruleslawyer-frontend` repo — the dashboard, where prize drawings are run.
-- `pnw-picker` repo — the legacy Play & Win drawing tool, superseded by the dashboard.
+- `pnw-picker` repo — the legacy Play and Win drawing tool, superseded by the dashboard.

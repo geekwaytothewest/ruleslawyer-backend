@@ -29,7 +29,7 @@ import { PrismaService } from '../../services/prisma/prisma.service';
 import { PushService } from '../../services/push/push.service';
 import { CertifyDrawDto, DrawOptionsDto, RedrawDto } from './dto/draw.dto';
 
-// Play & Win and door prize draws. Admins of the convention or its organization may run and
+// Play and Win and door prize draws. Admins of the convention or its organization may run and
 // view them, but only the organization's admins may certify one. Nobody else may
 // even view them: winners are provisional until certified.
 @ApiTags('draws')

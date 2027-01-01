@@ -125,7 +125,7 @@ export class UserService {
 
   async getCheckOutsAndPlays(userId: number, ctx: Context) {
     try {
-      // The collection says whether a play counts toward Play & Win
+      // The collection says whether a play counts toward Play and Win
       // (allowWinning), and the convention whether it is still open.
       const convention = {
         select: { id: true, name: true, playAndWinOpen: true },

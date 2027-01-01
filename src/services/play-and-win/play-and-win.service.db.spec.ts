@@ -5,7 +5,7 @@ import { PlayAndWinModule } from '../../modules/play-and-win/play-and-win.module
 import { Context } from '../prisma/context';
 import { PlayAndWinService } from './play-and-win.service';
 
-// The Play & Win kiosk against a real Postgres, start to finish.
+// The Play and Win kiosk against a real Postgres, start to finish.
 describe('PlayAndWinService queries', () => {
   let prisma: PrismaClient;
   let stop: (() => Promise<void>) | undefined;
@@ -137,7 +137,7 @@ describe('PlayAndWinService queries', () => {
     await prisma.convention.updateMany({ data: { playAndWinOpen: true } });
   });
 
-  it("lists only the badge's checked-in, unsubmitted Play & Win checkouts", async () => {
+  it("lists only the badge's checked-in, unsubmitted Play and Win checkouts", async () => {
     const older = await checkOut(ada, { hour: 1 });
     const newer = await checkOut(ada, { hour: 5 });
     await checkOut(ada, { checkIn: null });
@@ -166,7 +166,7 @@ describe('PlayAndWinService queries', () => {
     }
   });
 
-  it('refuses everything while Play & Win is closed', async () => {
+  it('refuses everything while Play and Win is closed', async () => {
     const { id } = await checkOut(ada);
     await prisma.convention.update({
       where: { id: conId },

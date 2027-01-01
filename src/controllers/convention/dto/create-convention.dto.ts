@@ -81,7 +81,7 @@ export class CreateConventionDto {
 
   @ApiPropertyOptional({
     description:
-      'Whether Play & Win plays can still be entered or edited (default true). Close it to cut off entries.',
+      'Whether Play and Win plays can still be entered or edited (default true). Close it to cut off entries.',
   })
   @IsOptional()
   @IsBoolean()
