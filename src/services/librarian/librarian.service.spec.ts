@@ -21,9 +21,6 @@ describe('LibrarianService', () => {
     service = new LibrarianService(
       checkOutService as unknown as CheckOutService,
     );
-    mockCtx.prisma.convention.findUnique.mockResolvedValue({
-      organizationId: 7,
-    } as any);
     mockCtx.prisma.copy.findMany.mockResolvedValue([copy] as any);
   });
 
@@ -65,10 +62,12 @@ describe('LibrarianService', () => {
       return mockCtx.prisma.copy.findUniqueOrThrow.mock.calls[0][0].where.id;
     };
 
-    it("looks in the convention's organization", async () => {
+    it('looks only in the collections at the convention', async () => {
       await expect(foundId('42')).resolves.toBe(10);
       expect(mockCtx.prisma.copy.findMany.mock.calls[0][0]?.where).toEqual(
-        expect.objectContaining({ organizationId: 7 }),
+        expect.objectContaining({
+          collection: { conventions: { some: { conventionId: 3 } } },
+        }),
       );
     });
 
@@ -91,14 +90,10 @@ describe('LibrarianService', () => {
       await expect(foundId('42')).resolves.toBe(10);
     });
 
-    it('rejects an unknown copy or convention', async () => {
+    it('rejects an unknown copy', async () => {
       mockCtx.prisma.copy.findMany.mockResolvedValue([]);
       await expect(service.copy(3, '1', ctx)).rejects.toThrow(
         new NotFoundException('copy not found'),
-      );
-      mockCtx.prisma.convention.findUnique.mockResolvedValue(null);
-      await expect(service.copy(3, '1', ctx)).rejects.toThrow(
-        new NotFoundException('convention not found'),
       );
     });
   });

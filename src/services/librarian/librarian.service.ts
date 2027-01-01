@@ -21,7 +21,8 @@ const attendeeSelect = {
 const copySummarySelect = {
   id: true,
   barcodeLabel: true,
-  game: { select: { id: true, name: true } },
+  // lastBGGSync tells the frontend when to fetch the cover art again.
+  game: { select: { id: true, name: true, lastBGGSync: true } },
   collection: { select: { id: true, name: true } },
 } satisfies Prisma.CopySelect;
 
@@ -178,23 +179,15 @@ export class LibrarianService {
 
   /**
    * Find a copy by what was scanned or typed: its barcode, or else the ID on
-   * its label. Any copy of the convention's organization will do, so that a
-   * game from a collection that isn't at the convention can still be returned.
+   * its label. Only copies in the convention's collections are found, as in
+   * searchCopies().
    */
   private async findCopy(conventionId: number, code: string, ctx: Context) {
     const codes = codeCandidates(code.trim());
 
-    const convention = await ctx.prisma.convention.findUnique({
-      where: { id: conventionId },
-      select: { organizationId: true },
-    });
-    if (!convention) {
-      throw new NotFoundException('convention not found');
-    }
-
     const copies = await ctx.prisma.copy.findMany({
       where: {
-        organizationId: convention.organizationId,
+        collection: { conventions: { some: { conventionId } } },
         OR: [{ barcode: { in: codes } }, { barcodeLabel: { in: codes } }],
       },
       select: {
