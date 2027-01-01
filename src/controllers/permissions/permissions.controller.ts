@@ -46,7 +46,7 @@ export class PermissionsController {
       return Promise.reject(new NotFoundException());
     }
 
-    const [organizations, conventions] = await Promise.all([
+    const [organizations, conventions, hasBadges] = await Promise.all([
       this.userOrganizationPermissionsService.userOrganizationPermissionsWithOwned(
         String(user.id),
         authUser,
@@ -56,6 +56,7 @@ export class PermissionsController {
         String(user.id),
         this.ctx,
       ),
+      this.userService.hasBadges(user.id, this.ctx),
     ]);
 
     return {
@@ -69,6 +70,7 @@ export class PermissionsController {
       },
       organizations,
       conventions,
+      hasBadges,
     };
   }
 }
