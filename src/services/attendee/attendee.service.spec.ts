@@ -781,6 +781,7 @@ describe('AttendeeService', () => {
         where: {
           registrationCode: 'ABC123',
           badgeNumber: '42',
+          lostBadge: false,
         },
       });
     });

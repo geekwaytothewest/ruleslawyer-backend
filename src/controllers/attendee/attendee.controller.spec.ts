@@ -44,12 +44,16 @@ describe('AttendeeController', () => {
   });
 
   describe('getAttendeeById', () => {
-    it('returns the attendee, looking it up by numeric id', async () => {
-      mockCtx.prisma.attendee.findUnique.mockResolvedValue(attendee);
+    it('returns the attendee without the registration code, looking it up by numeric id', async () => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        ...attendee,
+        registrationCode: 'ABC123',
+      });
 
       const result = await controller.getAttendeeById('5');
 
-      expect(result).toBe(attendee);
+      expect(result).toEqual(attendee);
+      expect(JSON.stringify(result)).not.toContain('registrationCode');
       expect(mockCtx.prisma.attendee.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 5 } }),
       );

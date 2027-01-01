@@ -5,6 +5,11 @@ import { ConventionService } from '../../services/convention/convention.service'
 import { OrganizationService } from '../../services/organization/organization.service';
 import { AttendeeService } from '../../services/attendee/attendee.service';
 
+/**
+ * Reading an attendee's whole record is for admins of the convention or its
+ * organization, and the attendee. It holds their legal name, email and linked
+ * account, so librarians and kiosks, often on shared devices, can't.
+ */
 @Injectable()
 export class AttendeeGuard implements CanActivate {
   ctx: Context;
@@ -51,7 +56,7 @@ export class AttendeeGuard implements CanActivate {
     );
 
     const users = convention?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.librarian || u.kiosk),
+      (u) => u.userId === user.id && u.admin,
     );
 
     if (users && users.length > 0) {
@@ -70,7 +75,7 @@ export class AttendeeGuard implements CanActivate {
     }
 
     const orgUsers = organization?.users?.filter(
-      (u) => u.userId === user.id && (u.admin || u.librarian || u.kiosk),
+      (u) => u.userId === user.id && u.admin,
     );
 
     if (orgUsers && orgUsers.length > 0) {

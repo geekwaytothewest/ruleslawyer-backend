@@ -7,7 +7,7 @@ import { AttendeeService } from '../../services/attendee/attendee.service';
 
 /**
  * Editing an attendee is for admins of the convention or its organization.
- * Librarians can only read attendees (see AttendeeGuard).
+ * Attendees can read their own record (see AttendeeGuard), but not edit it.
  */
 @Injectable()
 export class AttendeeWriteGuard implements CanActivate {

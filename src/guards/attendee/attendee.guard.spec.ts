@@ -67,7 +67,7 @@ describe('AttendeeGuard', () => {
     expect(authed).toBe(true);
   });
 
-  it('returns true when the user is a librarian or admin on the convention', async () => {
+  it('returns true when the user is an admin on the convention', async () => {
     mockCtx.prisma.attendee.findUnique.mockResolvedValue({
       id: 1,
       conventionId: 10,
@@ -76,7 +76,7 @@ describe('AttendeeGuard', () => {
     mockCtx.prisma.convention.findUnique.mockResolvedValue({
       id: 10,
       organizationId: 20,
-      users: [{ userId: 7, admin: false, geekGuide: false, librarian: true }],
+      users: [{ userId: 7, admin: true, geekGuide: false, librarian: false }],
     } as any);
 
     const authed = await guard.canActivate(
@@ -110,7 +110,7 @@ describe('AttendeeGuard', () => {
     expect(authed).toBe(true);
   });
 
-  it('returns true when the user is an admin or librarian on the organization', async () => {
+  it('returns true when the user is an admin on the organization', async () => {
     mockCtx.prisma.attendee.findUnique.mockResolvedValue({
       id: 1,
       conventionId: 10,
@@ -134,48 +134,32 @@ describe('AttendeeGuard', () => {
     expect(authed).toBe(true);
   });
 
-  it('returns true when the user is a kiosk user on the convention', async () => {
-    mockCtx.prisma.attendee.findUnique.mockResolvedValue({
-      id: 1,
-      conventionId: 10,
-      userId: 99,
-    } as any);
-    mockCtx.prisma.convention.findUnique.mockResolvedValue({
-      id: 10,
-      organizationId: 20,
-      users: [{ userId: 7, kiosk: true }],
-    } as any);
+  it.each(['librarian', 'kiosk'])(
+    'returns false for a %s of the convention or organization',
+    async (role) => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        id: 1,
+        conventionId: 10,
+        userId: 99,
+      } as any);
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 10,
+        organizationId: 20,
+        users: [{ userId: 7, [role]: true }],
+      } as any);
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 20,
+        ownerId: 99,
+        users: [{ userId: 7, [role]: true }],
+      } as any);
 
-    const authed = await guard.canActivate(
-      contextFor({ id: 7, superAdmin: false }),
-    );
+      const authed = await guard.canActivate(
+        contextFor({ id: 7, superAdmin: false }),
+      );
 
-    expect(authed).toBe(true);
-  });
-
-  it('returns true when the user is a kiosk user on the organization', async () => {
-    mockCtx.prisma.attendee.findUnique.mockResolvedValue({
-      id: 1,
-      conventionId: 10,
-      userId: 99,
-    } as any);
-    mockCtx.prisma.convention.findUnique.mockResolvedValue({
-      id: 10,
-      organizationId: 20,
-      users: [],
-    } as any);
-    mockCtx.prisma.organization.findUnique.mockResolvedValue({
-      id: 20,
-      ownerId: 99,
-      users: [{ userId: 7, kiosk: true }],
-    } as any);
-
-    const authed = await guard.canActivate(
-      contextFor({ id: 7, superAdmin: false }),
-    );
-
-    expect(authed).toBe(true);
-  });
+      expect(authed).toBe(false);
+    },
+  );
 
   it('returns false when the user has no relationship to the attendee', async () => {
     mockCtx.prisma.attendee.findUnique.mockResolvedValue({

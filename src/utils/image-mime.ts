@@ -45,3 +45,7 @@ export function detectImageMime(buffer: Uint8Array): string {
 
   return 'image/jpeg';
 }
+
+// For the public cover-art routes. CloudFront caches them too (see network-stack
+// in ruleslawyer-infra).
+export const COVER_CACHE_CONTROL = 'public, max-age=86400';

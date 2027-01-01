@@ -550,7 +550,8 @@ export class AttendeeService {
   }
 
   // The code and badge number must match exactly; the name is compared
-  // leniently because people type it by hand (see badgeNamesMatch).
+  // leniently because people type it by hand (see badgeNamesMatch). Lost badges
+  // have been replaced, so they can't be claimed.
   async attendeeQrCodeLookup(
     qrCode: string,
     badgeName: string,
@@ -561,6 +562,7 @@ export class AttendeeService {
       where: {
         registrationCode: qrCode,
         badgeNumber: badgeNumber,
+        lostBadge: false,
       },
     });
     return attendee && badgeNamesMatch(attendee.badgeName, badgeName)

@@ -18,17 +18,15 @@ export class TabletopeventsService {
     apiKey: string,
   ): Promise<any> {
     this.logger.log(`Getting TTE session for userName=${userName}`);
-    return new Promise(async (resolve) => {
-      const session = await this.httpService.post(this.tteApiUrl + `session`, {
-        username: userName,
-        password: password,
-        api_key_id: apiKey,
-      });
-
-      await this.sleep(1000);
-
-      return resolve(session?.data?.result?.id);
+    const session = await this.httpService.post(this.tteApiUrl + `session`, {
+      username: userName,
+      password: password,
+      api_key_id: apiKey,
     });
+
+    await this.sleep(1000);
+
+    return session?.data?.result?.id;
   }
 
   async getBadge(
@@ -100,24 +98,22 @@ export class TabletopeventsService {
   }
 
   async getBadgeTypes(tteConventionId: string, session: any): Promise<any[]> {
-    return new Promise(async (resolve) => {
-      const badgeTypes: any[] = [];
+    const badgeTypes: any[] = [];
 
-      let totalPages = 1;
-      for (let i = 1; i <= totalPages; i++) {
-        const badgeTypePage = await this.httpService.get(
-          this.tteApiUrl +
-            `convention/${tteConventionId}/badgetypes?session_id=${session}&_page_number=${i}&_items_per_page=100`,
-        );
+    let totalPages = 1;
+    for (let i = 1; i <= totalPages; i++) {
+      const badgeTypePage = await this.httpService.get(
+        this.tteApiUrl +
+          `convention/${tteConventionId}/badgetypes?session_id=${session}&_page_number=${i}&_items_per_page=100`,
+      );
 
-        badgeTypes.push(...badgeTypePage.data.result.items);
-        totalPages = badgeTypePage.data.result.paging.total_pages;
+      badgeTypes.push(...badgeTypePage.data.result.items);
+      totalPages = badgeTypePage.data.result.paging.total_pages;
 
-        if (i < totalPages) await this.sleep(1000);
-      }
+      if (i < totalPages) await this.sleep(1000);
+    }
 
-      return resolve(badgeTypes);
-    });
+    return badgeTypes;
   }
 
   async getSoldProducts(badgeId: string, session: any): Promise<any[]> {

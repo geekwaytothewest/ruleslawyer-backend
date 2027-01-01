@@ -674,7 +674,6 @@ describe('CollectionService', () => {
       jest
         .spyOn(service['copyService'], 'createCopy')
         .mockRejectedValue(new Error('dup barcode'));
-      mockCtx.prisma.game.findUnique.mockResolvedValue(null);
 
       const result: any = await service.uploadCopies(
         1,
@@ -685,6 +684,29 @@ describe('CollectionService', () => {
 
       // The row failed, so nothing was imported, but the run still resolves.
       expect(result.importCount).toBe(0);
+      // Prisma throws on a lookup without an id, which used to end the process.
+      expect(mockCtx.prisma.game.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('continues when looking up the game fails', async () => {
+      mockCtx.prisma.collection.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 1,
+        allowWinning: false,
+      } as any);
+      jest
+        .spyOn(service['copyService'], 'createCopy')
+        .mockResolvedValue({ id: 1, gameId: 1 } as any);
+      mockCtx.prisma.game.findUnique.mockRejectedValue(new Error('db error'));
+
+      const result: any = await service.uploadCopies(
+        1,
+        1,
+        Buffer.from('test title,1,4'),
+        ctx,
+      );
+
+      expect(result.importCount).toBe(1);
     });
 
     it('continues when updating the game maxPlayers fails', async () => {

@@ -220,10 +220,15 @@ describe('CopyController', () => {
         bggVersionOverride: null,
       } as any);
 
-      const file = await controller.getCover(1);
+      const res = { header: jest.fn() } as any;
+      const file = await controller.getCover(1, res);
 
       expect(file.getStream().read()).toEqual(png);
       expect(file.options.type).toBe('image/png');
+      expect(res.header).toHaveBeenCalledWith(
+        'Cache-Control',
+        'public, max-age=86400',
+      );
     });
 
     it('404s when the copy has no override', async () => {
@@ -232,9 +237,12 @@ describe('CopyController', () => {
         bggVersionOverride: null,
       } as any);
 
-      await expect(controller.getCover(1)).rejects.toThrow(
+      const res = { header: jest.fn() } as any;
+      await expect(controller.getCover(1, res)).rejects.toThrow(
         'No cover-art override set for copy 1.',
       );
+      // Nothing may cache the 404.
+      expect(res.header).not.toHaveBeenCalled();
     });
   });
 });

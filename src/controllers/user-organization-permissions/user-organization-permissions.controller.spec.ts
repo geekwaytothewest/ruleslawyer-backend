@@ -5,6 +5,7 @@ import {
   MockContext,
   createMockContext,
 } from '../../services/prisma/context';
+import { OrganizationAdminGuard } from '../../guards/organization/organization-admin.guard';
 import { UserOrganizationPermissionsModule } from '../../modules/user-organization-permissions/user-organization-permissions.module';
 
 describe('UserOrganizationPermissionsController', () => {
@@ -93,6 +94,15 @@ describe('UserOrganizationPermissionsController', () => {
   });
 
   describe('getOrganizationUsers', () => {
+    it('is for organization admins only', () => {
+      const guards = Reflect.getMetadata(
+        '__guards__',
+        UserOrganizationPermissionsController.prototype.getOrganizationUsers,
+      );
+
+      expect(guards).toContain(OrganizationAdminGuard);
+    });
+
     it('returns the permissions for an organization', async () => {
       mockCtx.prisma.userOrganizationPermissions.findMany.mockResolvedValue([
         { id: 1, organizationId: 10 },
