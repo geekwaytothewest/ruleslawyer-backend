@@ -176,6 +176,7 @@ model UserConventionPermissions {
   attendee     Boolean
 
   @@unique([userId, conventionId])
+  @@index([conventionId])
 }
 
 /// The top-level tenant that owns everything: conventions, game library
@@ -344,6 +345,8 @@ model CheckOut {
   /// Finds a copy's latest checkout, which says whether it's out.
   @@index([copyId, checkOut])
   @@index([attendeeId])
+  /// Finds what's still out (checkIn is null), in checkout order.
+  @@index([checkIn, checkOut])
 }
 
 /// One attendee's participation in a CheckOut (a game session), capturing their
@@ -477,4 +480,5 @@ model DrawWin {
 
   @@unique([drawId, copyId])
   @@unique([drawId, attendeeId])
+  @@index([attendeeId])
 }
