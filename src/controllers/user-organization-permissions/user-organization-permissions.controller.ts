@@ -26,7 +26,6 @@ import { UserGuard } from '../../guards/user/user.guard';
 import { User } from '../../modules/authz/user.decorator';
 import { OrganizationPermissionsSelfUpdateGuard } from '../../guards/permissions/organization-permissions-self-update.guard';
 import { OrganizationPermissionsGuard } from '../../guards/permissions/organization-permissions.guard';
-import { OrganizationReadGuard } from '../../guards/organization/organization-read.guard';
 import { OrganizationAdminGuard } from '../../guards/organization/organization-admin.guard';
 import { OrganizationService } from '../../services/organization/organization.service';
 
@@ -60,7 +59,8 @@ export class UserOrganizationPermissionsController {
     );
   }
 
-  @UseGuards(JwtAuthGuard, OrganizationReadGuard)
+  // Admins only: it includes members' emails and super-admin flags.
+  @UseGuards(JwtAuthGuard, OrganizationAdminGuard)
   @ApiOkResponse({
     type: UserOrganizationPermissionsWithUserEntity,
     isArray: true,

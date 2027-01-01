@@ -73,6 +73,7 @@ describe('QrController', () => {
         where: {
           registrationCode: 'ABC123',
           badgeNumber: '42',
+          lostBadge: false,
         },
       });
       expect(mockCtx.prisma.attendee.findFirst).toHaveBeenNthCalledWith(2, {

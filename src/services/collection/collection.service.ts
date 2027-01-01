@@ -519,31 +519,36 @@ export class CollectionService {
               );
             }
 
-            //Check for an update to maxPlayers for the game
-            const gameToUpdate = await ctx.prisma.game.findUnique({
-              where: {
-                id: newCopy?.gameId,
-              },
-            });
+            // No copy means no game to update.
+            if (!newCopy) continue;
 
-            if (gameToUpdate?.maxPlayers != Number(r[2])) {
-              try {
+            // This callback isn't awaited by anything, so an error that
+            // escaped it would be an unhandled rejection and end the process.
+            try {
+              // Check for an update to maxPlayers for the game
+              const gameToUpdate = await ctx.prisma.game.findUnique({
+                where: {
+                  id: newCopy.gameId,
+                },
+              });
+
+              if (gameToUpdate?.maxPlayers != Number(r[2])) {
                 this.logger.log(
-                  `Updating game with id=${newCopy?.gameId} with maxPlayers=${r[2]}`,
+                  `Updating game with id=${newCopy.gameId} with maxPlayers=${r[2]}`,
                 );
                 await ctx.prisma.game.update({
                   where: {
-                    id: newCopy?.gameId,
+                    id: newCopy.gameId,
                   },
                   data: {
                     maxPlayers: Number(r[2]),
                   },
                 });
-              } catch (ex) {
-                this.logger.error(
-                  `Failed to update game with id=${newCopy?.gameId} with maxPlayers=${r[2]}`,
-                );
               }
+            } catch (ex) {
+              this.logger.error(
+                `Failed to update game with id=${newCopy.gameId} with maxPlayers=${r[2]}`,
+              );
             }
           }
 

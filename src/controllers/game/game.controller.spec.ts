@@ -142,39 +142,6 @@ describe('GameController', () => {
     });
   });
 
-  describe('getGames', () => {
-    it('should search games for the user', async () => {
-      mockCtx.prisma.game.findMany.mockResolvedValue([{ id: 1 }] as any);
-
-      const games = await controller.getGames({ id: 1 }, '1');
-
-      expect(games.length).toBe(1);
-    });
-
-    it('should scope the convention-copies branch to the requested organization', async () => {
-      mockCtx.prisma.game.findMany.mockResolvedValue([]);
-
-      await controller.getGames({ id: 1 }, '7');
-
-      const args = mockCtx.prisma.game.findMany.mock.calls[0][0] as any;
-      const convention =
-        args.where.OR[1].copies.some.collection.conventions.some.convention;
-      expect(convention.AND).toContainEqual({ users: { some: { userId: 1 } } });
-      expect(convention.AND).toContainEqual({ organizationId: 7 });
-    });
-
-    it('should match no convention games when orgId is missing', async () => {
-      mockCtx.prisma.game.findMany.mockResolvedValue([]);
-
-      await controller.getGames({ id: 1 }, undefined as any);
-
-      const args = mockCtx.prisma.game.findMany.mock.calls[0][0] as any;
-      const convention =
-        args.where.OR[1].copies.some.collection.conventions.some.convention;
-      expect(convention.AND).toContainEqual({ id: { in: [] } });
-    });
-  });
-
   describe('getGamesWithCopies', () => {
     it('should search games with copies and return pagination metadata', async () => {
       mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 1] as any);
@@ -372,19 +339,27 @@ describe('GameController', () => {
       const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
       jest.spyOn(gameService, 'getCoverArt').mockResolvedValue(jpeg);
 
-      const file = await controller.getCover(1);
+      const res = { header: jest.fn() } as any;
+      const file = await controller.getCover(1, res);
 
       expect(gameService.getCoverArt).toHaveBeenCalledWith(1, ctx);
       expect(file.getStream().read()).toEqual(jpeg);
       expect(file.options.type).toBe('image/jpeg');
+      expect(res.header).toHaveBeenCalledWith(
+        'Cache-Control',
+        'public, max-age=86400',
+      );
     });
 
     it('404s when the game has no cover art', async () => {
       jest.spyOn(gameService, 'getCoverArt').mockResolvedValue(null);
 
-      await expect(controller.getCover(1)).rejects.toThrow(
+      const res = { header: jest.fn() } as any;
+      await expect(controller.getCover(1, res)).rejects.toThrow(
         'No cover art set for game 1.',
       );
+      // Nothing may cache the 404.
+      expect(res.header).not.toHaveBeenCalled();
     });
   });
 

@@ -245,7 +245,7 @@ update endpoint, for admins only
 
 | Guard | File | Allows when |
 |-------|------|-------------|
-| `AttendeeGuard` | [attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** the attendee themselves (`attendee.userId === user.id`); **or** convention `admin`/`librarian`; **or** org owner; **or** org `admin`/`librarian`. |
+| `AttendeeGuard` | [attendee/attendee.guard.ts](src/guards/attendee/attendee.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** the attendee themselves (`attendee.userId === user.id`); **or** convention `admin`; **or** org owner; **or** org `admin`. Not librarians or kiosks. Used for `GET /attendee/:id`, which leaves out the badge's `registrationCode`. |
 | `AttendeeWriteGuard` | [attendee/attendee-write.guard.ts](src/guards/attendee/attendee-write.guard.ts) | The attendee record exists **and** the caller is: super admin; **or** convention `admin`; **or** org owner; **or** org `admin`. Not librarians, nor the attendee themselves. Used for `PUT /attendee/:id`, including checking an attendee in. |
 
 Note: the attendee is loaded **before** the super-admin check, so a request for a

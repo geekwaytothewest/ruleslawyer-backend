@@ -53,6 +53,27 @@ describe('TabletopeventsService', () => {
     });
   });
 
+  // These used to go unhandled, which ended the process.
+  it('getSession rejects when the login fails', async () => {
+    jest
+      .spyOn(service['httpService'], 'post')
+      .mockRejectedValueOnce(new Error('401'));
+
+    await expect(service.getSession('user', 'wrong', 'key')).rejects.toThrow(
+      '401',
+    );
+  });
+
+  it('getBadgeTypes rejects when the request fails', async () => {
+    jest
+      .spyOn(service['httpService'], 'get')
+      .mockRejectedValueOnce(new Error('503'));
+
+    await expect(service.getBadgeTypes('con', 'session')).rejects.toThrow(
+      '503',
+    );
+  });
+
   describe('getBadge', () => {
     it('returns the badge when number and convention match', async () => {
       const response = createMock<AxiosResponse>({

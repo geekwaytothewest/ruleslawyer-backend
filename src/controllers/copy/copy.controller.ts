@@ -3,10 +3,10 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   NotFoundException,
   Param,
   Put,
+  Res,
   StreamableFile,
   UseGuards,
   UsePipes,
@@ -18,7 +18,8 @@ import {
   ApiOkResponse,
   ApiProduces,
 } from '@nestjs/swagger';
-import { detectImageMime } from '../../utils/image-mime';
+import { FastifyReply } from 'fastify';
+import { COVER_CACHE_CONTROL, detectImageMime } from '../../utils/image-mime';
 import { UpdateCopyDto } from './dto/update-copy.dto';
 import { CopyEntity } from '../../common/entities/copy.entity';
 import { CopyWithRelationsEntity } from '../../common/entities/copy-with-relations.entity';
@@ -95,9 +96,11 @@ export class CopyController {
   @ApiOkResponse({
     description: "The copy's cover-art override image, or 404 if none is set.",
   })
-  @Header('Cache-Control', 'public, max-age=86400')
   @Get(':id/cover')
-  async getCover(@Param('id') id: number): Promise<StreamableFile> {
+  async getCover(
+    @Param('id') id: number,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ): Promise<StreamableFile> {
     const image = await this.copyService.getCoverArtOverride(
       Number(id),
       this.ctx,
@@ -105,6 +108,9 @@ export class CopyController {
     if (!image) {
       throw new NotFoundException(`No cover-art override set for copy ${id}.`);
     }
+    // Set here because @Header() also applies to errors, and CloudFront would
+    // then keep a 404 or 500 for a day.
+    res.header('Cache-Control', COVER_CACHE_CONTROL);
     return new StreamableFile(image, { type: detectImageMime(image) });
   }
 

@@ -41,13 +41,17 @@ export class AttendeeController {
   @Get(':id')
   async getAttendeeById(
     @Param('id') id: string,
-  ): Promise<AttendeeModel | null> {
-    return this.attendeeService.attendee(
+  ): Promise<Partial<AttendeeModel> | null> {
+    const attendee = await this.attendeeService.attendee(
       {
         id: Number(id),
       },
       this.ctx,
     );
+    if (!attendee) return null;
+
+    // Whoever has the code can claim the badge, and nothing here needs it.
+    return { ...attendee, registrationCode: undefined };
   }
 
   @UseGuards(JwtAuthGuard, AttendeeWriteGuard)

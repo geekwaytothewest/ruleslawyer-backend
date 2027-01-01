@@ -4,11 +4,11 @@ import {
   UseGuards,
   Post,
   Put,
+  Res,
   Get,
   Param,
   Query,
   Delete,
-  Header,
   HttpCode,
   StreamableFile,
   UsePipes,
@@ -23,7 +23,8 @@ import {
   ApiAcceptedResponse,
   ApiProduces,
 } from '@nestjs/swagger';
-import { detectImageMime } from '../../utils/image-mime';
+import { FastifyReply } from 'fastify';
+import { COVER_CACHE_CONTROL, detectImageMime } from '../../utils/image-mime';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
 import { GameEntity } from '../../common/entities/game.entity';
 import { GameWithCopiesEntity } from '../../common/entities/game-with-copies.entity';
@@ -109,127 +110,6 @@ export class GameController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @ApiOkResponse({ type: GameWithCopiesEntity, isArray: true })
-  @Get()
-  async getGames(@User() user: any, @Query('orgId') orgId: string) {
-    return this.gameService.search(
-      {
-        include: {
-          copies: {
-            include: {
-              checkOuts: {
-                orderBy: {
-                  checkOut: 'desc',
-                },
-              },
-            },
-            where: {
-              OR: [
-                {
-                  organization: {
-                    OR: [
-                      {
-                        users: {
-                          some: {
-                            userId: user.id,
-                          },
-                        },
-                      },
-                      {
-                        ownerId: user.id,
-                      },
-                    ],
-                    AND: [
-                      orgId && !Number.isNaN(Number(orgId))
-                        ? { id: Number(orgId) }
-                        : { id: { in: [] } },
-                    ],
-                  },
-                },
-                {
-                  collection: {
-                    conventions: {
-                      some: {
-                        convention: {
-                          AND: [
-                            {
-                              users: {
-                                some: { userId: user.id },
-                              },
-                            },
-                            orgId && !Number.isNaN(Number(orgId))
-                              ? { organizationId: Number(orgId) }
-                              : { id: { in: [] } },
-                          ],
-                        },
-                      },
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        where: {
-          OR: [
-            {
-              organization: {
-                OR: [
-                  {
-                    users: {
-                      some: {
-                        userId: user.id,
-                      },
-                    },
-                  },
-                  {
-                    ownerId: user.id,
-                  },
-                ],
-                AND: [
-                  orgId && !Number.isNaN(Number(orgId))
-                    ? { id: Number(orgId) }
-                    : { id: { in: [] } },
-                ],
-              },
-            },
-            {
-              copies: {
-                some: {
-                  collection: {
-                    conventions: {
-                      some: {
-                        convention: {
-                          AND: [
-                            {
-                              users: {
-                                some: {
-                                  userId: user.id,
-                                },
-                              },
-                            },
-                            orgId && !Number.isNaN(Number(orgId))
-                              ? { organizationId: Number(orgId) }
-                              : { id: { in: [] } },
-                          ],
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          ],
-        },
-        orderBy: {
-          name: 'asc',
-        },
-      },
-      this.ctx,
-    );
-  }
-
-  @UseGuards(JwtAuthGuard)
   @ApiOkResponse({ type: Number, description: 'Number of copies of the game.' })
   @Get(':id/copyCount')
   async getCopyCount(@Param('id') id: number) {
@@ -246,13 +126,18 @@ export class GameController {
   @ApiOkResponse({
     description: "The game's cover-art image, or 404 if none is set.",
   })
-  @Header('Cache-Control', 'public, max-age=86400')
   @Get(':id/cover')
-  async getCover(@Param('id') id: number): Promise<StreamableFile> {
+  async getCover(
+    @Param('id') id: number,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ): Promise<StreamableFile> {
     const image = await this.gameService.getCoverArt(Number(id), this.ctx);
     if (!image) {
       throw new NotFoundException(`No cover art set for game ${id}.`);
     }
+    // Set here because @Header() also applies to errors, and CloudFront would
+    // then keep a 404 or 500 for a day.
+    res.header('Cache-Control', COVER_CACHE_CONTROL);
     return new StreamableFile(image, { type: detectImageMime(image) });
   }
 
