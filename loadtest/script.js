@@ -190,12 +190,14 @@ export function setup() {
 const random = (items) => items[Math.floor(Math.random() * items.length)];
 
 const params = (token, name) => ({
-  headers: {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-  },
+  headers: { Authorization: `Bearer ${token}` },
   tags: { name },
   timeout: '30s',
+});
+
+const withJson = ({ headers, ...rest }) => ({
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  ...rest,
 });
 
 const succeeded = (res) =>
@@ -264,7 +266,8 @@ export function desk(data) {
   const out = http.post(
     `${copy}/checkOut`,
     JSON.stringify({ badge: `B${n}` }),
-    params(token, 'checkOut'),
+    // Only here: the backend refuses a JSON request without a body.
+    withJson(params(token, 'checkOut')),
   );
   if (succeeded(out)) {
     sleep(5);
