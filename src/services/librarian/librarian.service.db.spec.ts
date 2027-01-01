@@ -15,6 +15,7 @@ describe('LibrarianService queries', () => {
   let conventionId: number;
   let otherConventionId: number;
   let user: { id: number };
+  const lastBGGSync = new Date('2026-12-01T00:00:00Z');
 
   beforeAll(async () => {
     ({ prisma, stop } = await startTestDatabase());
@@ -60,7 +61,7 @@ describe('LibrarianService queries', () => {
         data: {
           organization: { connect: { id: organizationId } },
           collection: { connect: { id: collectionId } },
-          game: { create: { name, organizationId } },
+          game: { create: { name, organizationId, lastBGGSync } },
           dateAdded: new Date(),
           barcode,
           barcodeLabel: `L${barcode}`,
@@ -108,6 +109,23 @@ describe('LibrarianService queries', () => {
     await expect(search('azul', otherConventionId)).resolves.toEqual([]);
   });
 
+  it('does not scan copies that are not at the convention', async () => {
+    const con = otherConventionId;
+    const loan = { badge: '101', overrideLimit: false };
+
+    for (const code of ['42', '0042', 'L42']) {
+      await expect(service.copy(con, code, ctx)).rejects.toThrow(
+        'copy not found',
+      );
+      await expect(
+        service.checkOut(con, code, loan, user, ctx),
+      ).rejects.toThrow('copy not found');
+      await expect(service.checkIn(con, code, ctx)).rejects.toThrow(
+        'copy not found',
+      );
+    }
+  });
+
   it('lends a copy, lists it, and takes it back', async () => {
     const lend = (code: string, badge: string, overrideLimit = false) =>
       service.checkOut(conventionId, code, { badge, overrideLimit }, user, ctx);
@@ -125,7 +143,7 @@ describe('LibrarianService queries', () => {
       copy: {
         id: expect.any(Number),
         barcodeLabel: 'L42',
-        game: { id: expect.any(Number), name: 'Azul' },
+        game: { id: expect.any(Number), name: 'Azul', lastBGGSync },
         collection: { id: expect.any(Number), name: 'Main Library' },
       },
     });

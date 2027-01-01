@@ -14,12 +14,18 @@ export class LibrarianNamedEntity {
   name: string;
 }
 
+export class LibrarianGameEntity extends LibrarianNamedEntity {
+  /** Changes when the cover art may have. */
+  @ApiProperty({ type: Date, nullable: true })
+  lastBGGSync: Date | null;
+}
+
 export class LibrarianCopySummaryEntity {
   id: number;
   barcodeLabel: string;
 
-  @ApiProperty({ type: () => LibrarianNamedEntity })
-  game: LibrarianNamedEntity;
+  @ApiProperty({ type: () => LibrarianGameEntity })
+  game: LibrarianGameEntity;
 
   @ApiProperty({ type: () => LibrarianNamedEntity })
   collection: LibrarianNamedEntity;
