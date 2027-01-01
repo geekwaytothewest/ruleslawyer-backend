@@ -46,10 +46,11 @@ export class ConventionReadGuard implements CanActivate {
 
     type ConWithUsers = Prisma.ConventionGetPayload<typeof conWithUsers>;
 
-    const con: ConWithUsers = await this.conventionService.conventionWithUsers(
+    const con: ConWithUsers = await this.conventionService.conventionWithUser(
       {
         id: Number(conId),
       },
+      user.id,
       this.ctx,
     );
 
@@ -70,10 +71,11 @@ export class ConventionReadGuard implements CanActivate {
     type OrgWithUsers = Prisma.OrganizationGetPayload<typeof orgWithUsers>;
 
     const org: OrgWithUsers =
-      await this.organizationService.organizationWithUsers(
+      await this.organizationService.organizationWithUser(
         {
           id: Number(con?.organizationId),
         },
+        user.id,
         this.ctx,
       );
 

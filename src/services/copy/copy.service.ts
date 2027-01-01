@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Copy, Prisma } from '@prisma/client';
 import { Context } from '../prisma/context';
+import { withLatestCheckOuts } from '../../utils/latest-check-outs';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 
 @Injectable()
@@ -169,7 +170,7 @@ export class CopyService {
   async searchCopies(where: Prisma.CopyWhereInput, ctx: Context) {
     try {
       this.logger.log(`Searching copies with where=${JSON.stringify(where)}`);
-      return await ctx.prisma.copy.findMany({
+      const copies = await ctx.prisma.copy.findMany({
         where: where,
         include: {
           collection: {
@@ -179,7 +180,6 @@ export class CopyService {
             },
           },
           game: true,
-          checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
         },
         orderBy: {
           game: {
@@ -187,6 +187,7 @@ export class CopyService {
           },
         },
       });
+      return await withLatestCheckOuts(copies, ctx);
     } catch (ex) {
       this.logger.log(
         `Failed to search copies with where=${JSON.stringify(where)}, ex=${ex}`,

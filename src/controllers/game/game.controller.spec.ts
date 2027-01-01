@@ -113,6 +113,7 @@ describe('GameController', () => {
   describe('game', () => {
     it('should return a game', async () => {
       mockCtx.prisma.game.findUnique.mockResolvedValue({
+        copies: [],
         id: 1,
         name: 'Test Game',
         minPlayers: 1,
@@ -134,7 +135,7 @@ describe('GameController', () => {
         minAge: 10,
         yearPublished: null,
         organizationId: 1,
-      });
+      } as any);
 
       const game = await controller.getGame(1, { userId: 1 });
 
@@ -144,7 +145,10 @@ describe('GameController', () => {
 
   describe('getGamesWithCopies', () => {
     it('should search games with copies and return pagination metadata', async () => {
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 1] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        1,
+      ] as any);
 
       const result = await controller.getGamesWithCopies(
         { id: 1 },
@@ -161,7 +165,10 @@ describe('GameController', () => {
     });
 
     it('should apply the limit and filter when provided', async () => {
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 1] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        1,
+      ] as any);
 
       await controller.getGamesWithCopies({ id: 1 }, '25', 'catan', '1', '');
 
@@ -176,20 +183,28 @@ describe('GameController', () => {
     });
 
     // Regression: full checkout history let attendees count plays per game.
-    it("loads only each copy's latest checkout", async () => {
+    it("doesn't load each copy's checkout history", async () => {
       mockCtx.prisma.$transaction.mockResolvedValue([[], 0] as any);
 
       await controller.getGamesWithCopies({ id: 1 }, '', '', '1', '');
 
       const args = mockCtx.prisma.game.findMany.mock.calls[0][0] as any;
-      expect(args.include.copies.include.checkOuts).toEqual({
-        orderBy: { checkOut: 'desc' },
-        take: 1,
+      // withLatestCheckOuts adds the latest one.
+      expect(args.include.copies.include.checkOuts).toBeUndefined();
+
+      expect(args.omit).toEqual(
+        expect.objectContaining({ longDescription: true }),
+      );
+      expect(args.include.copies.include.game).toEqual({
+        select: { id: true, name: true },
       });
     });
 
     it('should compute skip from the page number and report hasMore', async () => {
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 60] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        60,
+      ] as any);
 
       const result = await controller.getGamesWithCopies(
         { id: 1 },
@@ -208,7 +223,10 @@ describe('GameController', () => {
     });
 
     it('should cap the page size for non-numeric limits like "All"', async () => {
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 1] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        1,
+      ] as any);
 
       const result = await controller.getGamesWithCopies(
         { id: 1 },
@@ -268,6 +286,7 @@ describe('GameController', () => {
 
     it('should connect the game by name when found', async () => {
       mockCtx.prisma.game.findUnique.mockResolvedValue({
+        copies: [],
         id: 1,
         name: 'Catan',
       } as any);
@@ -306,6 +325,7 @@ describe('GameController', () => {
 
     it('should throw BadRequestException when the game has no bggId', async () => {
       mockCtx.prisma.game.findUnique.mockResolvedValue({
+        copies: [],
         id: 1,
         name: 'Catan',
         bggId: null,
@@ -320,6 +340,7 @@ describe('GameController', () => {
 
     it('should sync the game when found with a bggId', async () => {
       mockCtx.prisma.game.findUnique.mockResolvedValue({
+        copies: [],
         id: 1,
         name: 'Catan',
         bggId: 13,

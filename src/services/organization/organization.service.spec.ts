@@ -44,8 +44,8 @@ describe('OrganizationService', () => {
     });
   });
 
-  describe('organizationWithUsers', () => {
-    it('should get an organization with users', async () => {
+  describe('organizationWithUser', () => {
+    it("returns an organization with only the user's row", async () => {
       const organization = {
         id: 1,
         name: 'Geekway to the Testing',
@@ -61,12 +61,19 @@ describe('OrganizationService', () => {
 
       mockCtx.prisma.organization.findUnique.mockResolvedValue(organization);
 
-      const org = await service.organizationWithUsers(
+      const org = await service.organizationWithUser(
         {
           id: 1,
         },
+        7,
         ctx,
       );
+
+      // Never everyone's rows: this runs on every guarded request.
+      expect(mockCtx.prisma.organization.findUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: expect.objectContaining({ users: { where: { userId: 7 } } }),
+      });
 
       expect(org?.users.length).toBe(1);
     });
@@ -180,8 +187,8 @@ describe('OrganizationService', () => {
       ['organization', () => service.organization({ id: 1 }, ctx)],
       ['allOrganizations', () => service.allOrganizations(ctx)],
       [
-        'organizationWithUsers',
-        () => service.organizationWithUsers({ id: 1 }, ctx),
+        'organizationWithUser',
+        () => service.organizationWithUser({ id: 1 }, 7, ctx),
       ],
       ['organizationByOwner', () => service.organizationByOwner(1, ctx)],
       [

@@ -45,8 +45,9 @@ export class LibrarianGuard implements CanActivate {
     const isStaff = (u: any) =>
       u.userId === user.id && (u.admin || u.librarian);
 
-    const convention = await this.conventionService.conventionWithUsers(
+    const convention = await this.conventionService.conventionWithUser(
       { id: conventionId },
+      user.id,
       this.ctx,
     );
 
@@ -58,8 +59,9 @@ export class LibrarianGuard implements CanActivate {
       return true;
     }
 
-    const organization = await this.organizationService.organizationWithUsers(
+    const organization = await this.organizationService.organizationWithUser(
       { id: convention.organizationId },
+      user.id,
       this.ctx,
     );
 

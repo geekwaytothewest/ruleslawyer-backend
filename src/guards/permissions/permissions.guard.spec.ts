@@ -93,7 +93,7 @@ describe('OrganizationPermissionsGuard', () => {
 
   it('returns true for the org owner', async () => {
     permissionFindUnique.mockResolvedValue(permission as any);
-    organizationService.organizationWithUsers.mockResolvedValue(ownerOrg);
+    organizationService.organizationWithUser.mockResolvedValue(ownerOrg);
     const context = contextFor({
       user: { user: { id: 1, superAdmin: false } },
       params: { id: 5 },
@@ -103,7 +103,7 @@ describe('OrganizationPermissionsGuard', () => {
 
   it('returns true for an org admin', async () => {
     permissionFindUnique.mockResolvedValue(permission as any);
-    organizationService.organizationWithUsers.mockResolvedValue(adminOrg);
+    organizationService.organizationWithUser.mockResolvedValue(adminOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 5 },
@@ -113,7 +113,7 @@ describe('OrganizationPermissionsGuard', () => {
 
   it('returns false for a non-admin member', async () => {
     permissionFindUnique.mockResolvedValue(permission as any);
-    organizationService.organizationWithUsers.mockResolvedValue(memberOrg);
+    organizationService.organizationWithUser.mockResolvedValue(memberOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 5 },
@@ -123,7 +123,7 @@ describe('OrganizationPermissionsGuard', () => {
 
   it('returns false when the user has no membership', async () => {
     permissionFindUnique.mockResolvedValue(permission as any);
-    organizationService.organizationWithUsers.mockResolvedValue(ownerOrg);
+    organizationService.organizationWithUser.mockResolvedValue(ownerOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 5 },
@@ -194,7 +194,7 @@ describe('ConventionPermissionsGuard', () => {
       permission as any,
     );
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(ownerOrg);
+    organizationService.organizationWithUser.mockResolvedValue(ownerOrg);
     const context = contextFor({
       user: { user: { id: 1, superAdmin: false } },
       params: { id: 7 },
@@ -207,7 +207,7 @@ describe('ConventionPermissionsGuard', () => {
       permission as any,
     );
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(adminOrg);
+    organizationService.organizationWithUser.mockResolvedValue(adminOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 7 },
@@ -220,7 +220,7 @@ describe('ConventionPermissionsGuard', () => {
       permission as any,
     );
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(memberOrg);
+    organizationService.organizationWithUser.mockResolvedValue(memberOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       params: { id: 7 },
@@ -283,7 +283,7 @@ describe('ConventionCreatePermissionsGuard', () => {
 
   it('returns true for the org owner', async () => {
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(ownerOrg);
+    organizationService.organizationWithUser.mockResolvedValue(ownerOrg);
     const context = contextFor({
       user: { user: { id: 1, superAdmin: false } },
       body: { conventionId: 20 },
@@ -293,7 +293,7 @@ describe('ConventionCreatePermissionsGuard', () => {
 
   it('returns true for an org admin', async () => {
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(adminOrg);
+    organizationService.organizationWithUser.mockResolvedValue(adminOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       body: { conventionId: 20 },
@@ -303,7 +303,7 @@ describe('ConventionCreatePermissionsGuard', () => {
 
   it('returns false for a non-admin member', async () => {
     conventionService.convention.mockResolvedValue(convention as any);
-    organizationService.organizationWithUsers.mockResolvedValue(memberOrg);
+    organizationService.organizationWithUser.mockResolvedValue(memberOrg);
     const context = contextFor({
       user: { user: { id: 2, superAdmin: false } },
       body: { conventionId: 20 },

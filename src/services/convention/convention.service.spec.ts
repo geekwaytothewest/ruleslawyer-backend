@@ -144,8 +144,8 @@ describe('ConventionService', () => {
     });
   });
 
-  describe('conventionWithUsers', () => {
-    it('should return a convention', async () => {
+  describe('conventionWithUser', () => {
+    it("returns a convention with only the user's row", async () => {
       const query = {
         id: 1,
         organizationId: 1,
@@ -184,12 +184,19 @@ describe('ConventionService', () => {
 
       mockCtx.prisma.convention.findUnique.mockResolvedValueOnce(query);
 
-      const convention = await service.conventionWithUsers(
+      const convention = await service.conventionWithUser(
         {
           id: 1,
         },
+        7,
         ctx,
       );
+
+      // Never everyone's rows: this runs on every guarded request.
+      expect(mockCtx.prisma.convention.findUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: expect.objectContaining({ users: { where: { userId: 7 } } }),
+      });
 
       expect(convention?.id).toBe(1);
       expect(convention.users.length).toBe(1);
@@ -1379,11 +1386,11 @@ describe('ConventionService', () => {
       );
     });
 
-    it('conventionWithUsers rejects when the query throws', async () => {
+    it('conventionWithUser rejects when the query throws', async () => {
       mockCtx.prisma.convention.findUnique.mockImplementation(boom as any);
-      await expect(service.conventionWithUsers({ id: 1 }, ctx)).rejects.toThrow(
-        'db error',
-      );
+      await expect(
+        service.conventionWithUser({ id: 1 }, 7, ctx),
+      ).rejects.toThrow('db error');
     });
 
     it('updateConvention rejects when the update throws', async () => {

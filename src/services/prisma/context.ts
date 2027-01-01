@@ -10,7 +10,8 @@ export type MockContext = {
 };
 
 export const createMockContext = (): MockContext => {
-  return {
-    prisma: mockDeep<PrismaClient>(),
-  };
+  const prisma = mockDeep<PrismaClient>();
+  // Raw queries find nothing unless a test says otherwise.
+  prisma.$queryRaw.mockResolvedValue([]);
+  return { prisma };
 };

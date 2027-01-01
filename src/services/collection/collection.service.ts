@@ -14,6 +14,9 @@ import { Collection, Copy, Prisma } from '@prisma/client';
 import { CopyService } from '../copy/copy.service';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { gameListOmit, listedCopyGameSelect } from '../../utils/game-list';
+import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
+import { ShortCache } from '../../utils/short-cache';
 
 // Upper bound on games returned per page by collectionCopiesByGames, including
 // when no/invalid limit is supplied. Without a bound, Prisma fetches every game
@@ -21,11 +24,21 @@ import { gameNameSearchClauses } from '../../utils/game-name-search';
 // large for JSON.stringify to serialize (RangeError: Invalid string length).
 const MAX_COLLECTION_GAMES_LIMIT = 500;
 
+// At a convention, hundreds of phones poll the same few pages of a collection.
+// The entry limit bounds memory: a page can hold 500 games with their copies.
+const COPIES_BY_GAMES_CACHE_MS = 10_000;
+const COPIES_BY_GAMES_CACHE_ENTRIES = 50;
+
 @Injectable()
 export class CollectionService {
   constructor(private readonly copyService: CopyService) {}
 
   private readonly logger = new RuleslawyerLogger(CollectionService.name);
+
+  private readonly copiesByGamesCache = new ShortCache<any>(
+    COPIES_BY_GAMES_CACHE_MS,
+    COPIES_BY_GAMES_CACHE_ENTRIES,
+  );
 
   async collection(id: number, ctx: Context): Promise<any> {
     const query: Prisma.CollectionFindUniqueArgs = {
@@ -39,43 +52,81 @@ export class CollectionService {
     return await ctx.prisma.collection.findUnique(query);
   }
 
+  /**
+   * One page of a collection's games, with their copies and each copy's latest
+   * checkout. Pages without a filter may be up to 10 seconds old, and are
+   * shared between callers; `fresh` skips that, for a caller that just made a
+   * change. The result is the same for everyone who may read the collection,
+   * so it must never include anything specific to the caller.
+   */
   async collectionCopiesByGames(
     id: number,
     limit: number,
     filter: string,
     ctx: Context,
     page?: number,
+    fresh = false,
+  ) {
+    // Always bound the page size; a numeric limit is clamped to the cap,
+    // anything missing/invalid falls back to the cap itself.
+    const requested = Number(limit);
+    const pageSize =
+      limit && !Number.isNaN(requested)
+        ? Math.min(requested, MAX_COLLECTION_GAMES_LIMIT)
+        : MAX_COLLECTION_GAMES_LIMIT;
+
+    // 1-based page number; missing/invalid/below 1 means the first page.
+    const requestedPage = Number(page);
+    const currentPage =
+      page && !Number.isNaN(requestedPage) && requestedPage >= 1
+        ? Math.floor(requestedPage)
+        : 1;
+
+    const load = () =>
+      this.loadCopiesByGames(Number(id), filter, pageSize, currentPage, ctx);
+
+    // Searches vary too much to be worth keeping, and would push out the pages
+    // that everyone shares.
+    return filter
+      ? load()
+      : this.copiesByGamesCache.get(
+          `${Number(id)}:${pageSize}:${currentPage}`,
+          load,
+          fresh,
+        );
+  }
+
+  private async loadCopiesByGames(
+    id: number,
+    filter: string,
+    pageSize: number,
+    currentPage: number,
+    ctx: Context,
   ) {
     const query: Prisma.CollectionFindUniqueArgs = {
       where: {
-        id: Number(id),
+        id: id,
       },
     };
 
     const collection: any = await ctx.prisma.collection.findUnique(query);
 
     const gameQuery: Prisma.GameFindManyArgs = {
+      omit: gameListOmit,
       include: {
         copies: {
           include: {
-            checkOuts: {
-              orderBy: {
-                checkOut: 'desc',
-              },
-              take: 1,
-            },
-            game: true,
+            game: listedCopyGameSelect,
           },
           where: {
-            collectionId: Number(id),
+            collectionId: id,
           },
         },
-        _count: true,
       },
       where: {
         copies: {
           some: {
-            collectionId: Number(id),
+            collectionId: id,
           },
         },
       },
@@ -93,28 +144,13 @@ export class CollectionService {
           {
             copies: {
               some: {
-                collectionId: Number(id),
+                collectionId: id,
               },
             },
           },
         ],
       };
     }
-
-    // Always bound the page size; a numeric limit is clamped to the cap,
-    // anything missing/invalid falls back to the cap itself.
-    const requested = Number(limit);
-    const pageSize =
-      limit && !Number.isNaN(requested)
-        ? Math.min(requested, MAX_COLLECTION_GAMES_LIMIT)
-        : MAX_COLLECTION_GAMES_LIMIT;
-
-    // 1-based page number; missing/invalid/below 1 means the first page.
-    const requestedPage = Number(page);
-    const currentPage =
-      page && !Number.isNaN(requestedPage) && requestedPage >= 1
-        ? Math.floor(requestedPage)
-        : 1;
 
     gameQuery.take = pageSize;
     gameQuery.skip = (currentPage - 1) * pageSize;
@@ -124,7 +160,7 @@ export class CollectionService {
       ctx.prisma.game.count({ where: gameQuery.where }),
     ]);
 
-    collection.games = games;
+    collection.games = await withLatestCopyCheckOuts(games as any[], ctx);
     collection.total = total;
     collection.page = currentPage;
     collection.pageSize = pageSize;

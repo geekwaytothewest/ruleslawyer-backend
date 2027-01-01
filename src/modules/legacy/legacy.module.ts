@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LegacyController } from '../../controllers/legacy/legacy.controller';
-import { PrismaService } from '../../services/prisma/prisma.service';
+import { PrismaModule } from '../prisma/prisma.module';
 import { CollectionModule } from '../collection/collection.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { CopyModule } from '../copy/copy.module';
@@ -12,9 +12,9 @@ import { UserConventionPermissionsModule } from '../user-convention-permissions/
 
 @Module({
   controllers: [LegacyController],
-  providers: [PrismaService],
   exports: [],
   imports: [
+    PrismaModule,
     CollectionModule,
     OrganizationModule,
     CopyModule,

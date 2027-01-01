@@ -28,16 +28,22 @@ export class OrganizationService {
     }
   }
 
-  async organizationWithUsers(
+  /**
+   * An organization with the given user's role in it, for guards: `users` is
+   * that one row, or empty. Its owner has no row, so check ownerId as well.
+   */
+  async organizationWithUser(
     organizationWhereUniqueInput: Prisma.OrganizationWhereUniqueInput,
+    userId: number,
     ctx: Context,
   ): Promise<any> {
     try {
       return await ctx.prisma.organization.findUnique({
         where: organizationWhereUniqueInput,
-        include: {
-          users: true,
-          owner: true,
+        select: {
+          id: true,
+          ownerId: true,
+          users: { where: { userId } },
         },
       });
     } catch (ex) {

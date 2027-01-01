@@ -26,6 +26,8 @@ import {
 import { FastifyReply } from 'fastify';
 import { COVER_CACHE_CONTROL, detectImageMime } from '../../utils/image-mime';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
+import { gameListOmit, listedCopyGameSelect } from '../../utils/game-list';
+import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
 import { GameEntity } from '../../common/entities/game.entity';
 import { GameWithCopiesEntity } from '../../common/entities/game-with-copies.entity';
 import { CopyWithRelationsEntity } from '../../common/entities/copy-with-relations.entity';
@@ -142,7 +144,11 @@ export class GameController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @ApiOkResponse({ type: PaginatedGamesDto })
+  @ApiOkResponse({
+    type: PaginatedGamesDto,
+    description:
+      "Games without their descriptions or credits; each copy's game has only its id and name.",
+  })
   @Get('/withCopies')
   async getGamesWithCopies(
     @User() user: any,
@@ -152,13 +158,11 @@ export class GameController {
     @Query('page') page: string,
   ) {
     const query: Prisma.GameFindManyArgs = {
+      omit: gameListOmit,
       include: {
         copies: {
           include: {
-            game: true,
-            // Latest checkout only: it shows whether the copy is out, and the
-            // full history would let attendees count plays per game.
-            checkOuts: { orderBy: { checkOut: 'desc' }, take: 1 },
+            game: listedCopyGameSelect,
           },
           where: {
             collection: {
@@ -269,7 +273,7 @@ export class GameController {
     );
 
     return {
-      data,
+      data: await withLatestCopyCheckOuts(data as any[], this.ctx),
       total,
       page: currentPage,
       pageSize,

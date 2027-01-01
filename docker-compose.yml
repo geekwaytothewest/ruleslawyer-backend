@@ -96,6 +96,117 @@ services:
       timeout: 5s
       retries: 5
 
+  # Load test: a production build of the backend, held to an ECS task's CPU,
+  # with its own sign-in and a throwaway database. These services don't use the
+  # development settings or database, and publish no ports. See
+  # loadtest/README.md.
+  loadtest-auth:
+    profiles: ['loadtest']
+    image: node:24-alpine
+    command: node /loadtest/auth.mjs
+    environment:
+      ISSUER: http://loadtest-auth:8080/
+      AUDIENCE: loadtest
+    volumes:
+      - ./loadtest:/loadtest:ro
+
+  loadtest-db:
+    profiles: ['loadtest']
+    image: postgres:17
+    # About what prod's db.t3.small has.
+    cpus: 2
+    mem_limit: 2g
+    command: >-
+      postgres -c shared_buffers=512MB -c max_connections=200
+      -c shared_preload_libraries=pg_stat_statements
+    environment:
+      POSTGRES_USER: loadtest
+      POSTGRES_PASSWORD: loadtest
+      POSTGRES_DB: loadtest
+    # In memory, so the data goes when the container does.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: Postgres only listens on its socket while it initializes.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U loadtest']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  loadtest-migrate:
+    profiles: ['loadtest']
+    image: ruleslawyer-backend-loadtest
+    build: &loadtest-build
+      context: ${LOADTEST_CONTEXT:-.}
+    command: node_modules/.bin/prisma migrate deploy
+    environment: &loadtest-environment
+      DATABASE_URL: postgresql://loadtest:loadtest@loadtest-db:5432/loadtest
+      AUTH0_ISSUER_URL: http://loadtest-auth:8080/
+      AUTH0_AUDIENCE: loadtest
+      FASTIFY_PORT: 8080
+      NODE_ENV: production
+    depends_on:
+      loadtest-db:
+        condition: service_healthy
+
+  loadtest-seed:
+    profiles: ['loadtest']
+    image: postgres:17
+    command: >-
+      psql -q postgresql://loadtest:loadtest@loadtest-db:5432/loadtest
+      -f /loadtest/seed.sql
+    volumes:
+      - ./loadtest:/loadtest:ro
+    depends_on:
+      loadtest-migrate:
+        condition: service_completed_successfully
+
+  loadtest-backend:
+    profiles: ['loadtest']
+    image: ruleslawyer-backend-loadtest
+    build: *loadtest-build
+    # Migrations have already run, so several tasks can start at once.
+    command: node dist/src/main
+    environment: *loadtest-environment
+    cpus: ${LOADTEST_CPUS:-0.25}
+    mem_limit: 2g
+    deploy:
+      replicas: ${LOADTEST_TASKS:-1}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/status']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      loadtest-auth:
+        condition: service_started
+      loadtest-seed:
+        condition: service_completed_successfully
+
+  loadtest:
+    profiles: ['loadtest']
+    image: grafana/k6:2.4.0
+    command: run /loadtest/script.js
+    environment:
+      API: http://loadtest-backend:8080/api
+      AUTH: http://loadtest-auth:8080
+      K6_NO_USAGE_REPORT: 'true'
+      # Passed on to script.js, which has defaults for them.
+      TEST:
+      CONVENTION:
+      ATTENDEES:
+      STATIONS:
+      OPEN_SHARE:
+      RUSH_SHARE:
+      MINUTES:
+      STEPS:
+      STEP_SECONDS:
+    volumes:
+      - ./loadtest:/loadtest:ro
+    depends_on:
+      loadtest-backend:
+        condition: service_healthy
+
 volumes:
   postgres:
     name: ruleslawyer-db

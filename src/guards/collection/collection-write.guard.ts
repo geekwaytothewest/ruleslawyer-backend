@@ -66,8 +66,9 @@ export class CollectionWriteGuard implements CanActivate {
       return false;
     }
 
-    const org = await this.organizationService.organizationWithUsers(
+    const org = await this.organizationService.organizationWithUser(
       { id: collection.organizationId },
+      user.id,
       this.ctx,
     );
 

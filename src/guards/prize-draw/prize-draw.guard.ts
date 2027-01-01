@@ -38,8 +38,9 @@ export class PrizeDrawGuard implements CanActivate {
 
     // The handlers load the organization's data by :orgId, so the convention
     // has to belong to it.
-    const con = await this.conventionService.conventionWithUsers(
+    const con = await this.conventionService.conventionWithUser(
       { id: conId },
+      user.id,
       this.ctx,
     );
     if (!con || con.organizationId !== orgId) {
@@ -67,8 +68,9 @@ export class PrizeDrawGuard implements CanActivate {
       return true;
     }
 
-    const org = await this.organizationService.organizationWithUsers(
+    const org = await this.organizationService.organizationWithUser(
       { id: orgId },
+      user.id,
       this.ctx,
     );
 

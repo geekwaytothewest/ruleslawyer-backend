@@ -149,15 +149,23 @@ export class ConventionService {
     return running !== null;
   }
 
-  async conventionWithUsers(
+  /**
+   * A convention with the given user's role on it, for guards: `users` is that
+   * one row, or empty. Guards run on every request, and most attendees can have
+   * a row, so this must never load them all.
+   */
+  async conventionWithUser(
     conventionWhereUniqueInput: Prisma.ConventionWhereUniqueInput,
+    userId: number,
     ctx: Context,
   ): Promise<any> {
     try {
       return await ctx.prisma.convention.findUnique({
         where: conventionWhereUniqueInput,
-        include: {
-          users: true,
+        select: {
+          id: true,
+          organizationId: true,
+          users: { where: { userId } },
         },
       });
     } catch (ex) {

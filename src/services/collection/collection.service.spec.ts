@@ -55,7 +55,10 @@ describe('CollectionService', () => {
         allowWinning: false,
         archived: false,
       });
-      mockCtx.prisma.$transaction.mockResolvedValue([[{ id: 1 }], 2500] as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([
+        [{ id: 1, copies: [] }],
+        2500,
+      ] as any);
 
       // limit above the cap; second page requested
       const result = await service.collectionCopiesByGames(1, 5000, '', ctx, 2);
@@ -64,7 +67,15 @@ describe('CollectionService', () => {
       expect(gameArgs.take).toBe(500);
       expect(gameArgs.skip).toBe(500);
 
-      expect(result.games).toEqual([{ id: 1 }]);
+      // Phones refetch this every minute, so it must stay small.
+      expect(gameArgs.omit).toEqual(
+        expect.objectContaining({ longDescription: true }),
+      );
+      expect(gameArgs.include.copies.include.game).toEqual({
+        select: { id: true, name: true },
+      });
+
+      expect(result.games).toEqual([{ id: 1, copies: [] }]);
       expect(result.total).toBe(2500);
       expect(result.page).toBe(2);
       expect(result.pageSize).toBe(500);
@@ -491,6 +502,50 @@ describe('CollectionService', () => {
       await expect(service.deleteCollection(1, ctx)).rejects.toThrow(
         'db error',
       );
+    });
+  });
+
+  describe('collectionCopiesByGames caching', () => {
+    beforeEach(() => {
+      mockCtx.prisma.collection.findUnique.mockImplementation((async () => ({
+        id: 1,
+      })) as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([[], 0] as any);
+    });
+
+    const loads = () => mockCtx.prisma.$transaction.mock.calls.length;
+
+    it('shares a page between callers', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      // Query strings arrive as text.
+      await service.collectionCopiesByGames(
+        1,
+        '50' as any,
+        '',
+        ctx,
+        '1' as any,
+      );
+      expect(loads()).toBe(1);
+    });
+
+    it('keeps collections, pages and page sizes apart', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(2, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, '', ctx, 2);
+      await service.collectionCopiesByGames(1, 100, '', ctx, 1);
+      expect(loads()).toBe(4);
+    });
+
+    it('reloads when asked for fresh data', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1, true);
+      expect(loads()).toBe(2);
+    });
+
+    it('does not keep searches', async () => {
+      await service.collectionCopiesByGames(1, 50, 'catan', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, 'catan', ctx, 1);
+      expect(loads()).toBe(2);
     });
   });
 
