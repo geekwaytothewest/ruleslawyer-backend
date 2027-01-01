@@ -83,7 +83,9 @@ export class ConventionReadGuard implements CanActivate {
 
     if (
       org?.users?.filter(
-        (u) => u.userId === user.id && (u.admin || u.librarian || u.kiosk),
+        (u) =>
+          u.userId === user.id &&
+          (u.admin || u.librarian || u.kiosk || u.readOnly),
       ).length > 0
     ) {
       return true;

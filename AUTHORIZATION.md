@@ -154,7 +154,7 @@ three boolean flags:
 | `admin`     | Full control of the organization and everything under it. |
 | `librarian` | Operational role (read convention data, handle check-outs and checkin-ins of library games, and allows using the prize entries). |
 | `geekGuide` | Marks a geek guide (volunteer). Grants no access; it only decides who is entered in door prize draws limited to geek guides. |
-| `readOnly`  | Read access to the organization and its collections. |
+| `readOnly`  | Read access to the organization, its conventions and its collections. |
 
 Separately, `Organization.ownerId` points to the owning `User`. The owner is
 treated as equivalent to an org admin throughout the guards.
@@ -211,7 +211,7 @@ All three resolve the org id from `params.id` → `params.orgId` → `body.organ
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
-| `ConventionReadGuard` | [convention/convention-read.guard.ts](src/guards/convention/convention-read.guard.ts) | Convention role `admin`/`librarian`/`attendee`, **or** org owner, **or** org `admin`/`librarian`. |
+| `ConventionReadGuard` | [convention/convention-read.guard.ts](src/guards/convention/convention-read.guard.ts) | Convention role `admin`/`librarian`/`attendee`/`kiosk`, **or** org owner, **or** org `admin`/`librarian`/`kiosk`/`readOnly`. |
 | `ConventionWriteGuard` | [convention/convention-write.guard.ts](src/guards/convention/convention-write.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. The org fallback only checks `admin` (not `librarian`), so this guard is currently identical to `ConventionAdminGuard`. |
 | `ConventionAdminGuard` | [convention/convention-admin.guard.ts](src/guards/convention/convention-admin.guard.ts) | Convention role `admin`, **or** org owner, **or** org `admin`. Used for convention-management actions (update, attendee import/create, prize eligibility, badge-file export) and for running, redrawing and viewing Play & Win and door prize draws (`/api/draw`). |
 | `ConventionKioskGuard` | [convention/convention-kiosk.guard.ts](src/guards/convention/convention-kiosk.guard.ts) | Convention role `kiosk`/`admin`, **or** org owner, **or** org `kiosk`/`admin`. Used for attendees checking themselves in at a kiosk (`POST /con/:id/checkIn`). |
