@@ -49,6 +49,7 @@ the orchestration lives in `ConventionService.importAttendees`
 | Route                                                  | Notes                                                   |
 | ------------------------------------------------------ | ------------------------------------------------------- |
 | `POST /convention/:id/importAttendees`                 | Current endpoint. Full convention sync.                 |
+| `POST /con/:id/attendee/:attendeeId/syncTabletopEvents` | Syncs one attendee, by the TTE ids already on their record. |
 | `PUT  /legacy/org/:orgId/con/:conId/attendees/sync/tabletopEvents` | Legacy endpoint; can also sync a single badge (`tteBadgeNumber` + `tteBadgeId` in the body). |
 
 Both delegate to `ConventionService.startImportAttendees`.
@@ -64,6 +65,11 @@ page/badge progress).
 A module-level `importInProgress` flag guards against overlapping runs: both TTE
 and CSV imports write attendees to a convention, so only one import may run at a
 time. A second attempt is rejected with **409**.
+
+The single-attendee route is the exception. It needs only a few requests, so it
+waits for the sync and returns **204**, or an error saying what went wrong (e.g.
+a refused sign-in). It doesn't set the flag, but is rejected with **409** while
+an import is running.
 
 ### Rate limiting
 
@@ -83,9 +89,8 @@ import into roughly 30–90 requests. The per-badge path
 3. `getBadgeTypes(tteConventionId, session)` — paged; bail if none
    (`no badge types found`).
 4. Fetch badges:
-   - **Single badge** (legacy path, when `tteBadgeId` is supplied):
-     `getBadge(...)`, which also verifies the badge's `badge_number` and
-     `convention_id` match.
+   - **Single badge** (when `tteBadgeId` is supplied): `getBadge(...)`, which
+     also verifies the badge's `badge_number` and `convention_id` match.
    - **Full sync**: `getBadges(tteConventionId, session)` — paged, 100/page.
    - Bail if no badges (`no badges found`).
 5. Fetch sold products (one sweep for full sync, per-badge for single) and group
@@ -115,7 +120,23 @@ import into roughly 30–90 requests. The per-badge path
 unique key
 ([attendee.service.ts](../src/services/attendee/attendee.service.ts)). Re-running
 a sync therefore updates existing attendees in place rather than duplicating
-them, so it is safe to sync repeatedly as registrations change.
+them, so it is safe to sync repeatedly as registrations change. An update does
+overwrite names, email, pronouns, badge number and barcode edited here.
+
+### Disconnected attendees
+
+Transferring a badge, or replacing a lost one, clears `tteBadgeNumber` and keeps
+`tteBadgeId` (on both badges, for a replacement), since TTE still has the
+original person. Admins can do the same from the attendee editor to protect
+on-site edits (`disconnectTte` on `PUT /attendee/:id`). These attendees no longer
+sync:
+
+- A full sync skips any badge whose `tteBadgeId` is on an attendee with no
+  `tteBadgeNumber`. The logs say how many were skipped.
+- Syncing just that attendee is rejected with **400**.
+
+Badges transferred or replaced before this was added still have their number, so
+a sync overwrites them.
 
 ## Relationship to CSV import
 

@@ -188,7 +188,10 @@ describe('CollectionController', () => {
             barcodeLabel: '1',
             collection: { name: 'Library' },
           },
-          attendee: { badgeName: '=evil()' },
+          attendee: {
+            badgeName: '=evil()',
+            convention: { name: 'Geekway 2026' },
+          },
         },
       ] as any);
 
@@ -196,7 +199,37 @@ describe('CollectionController', () => {
 
       expect(result.collectionName).toBe('Library');
       expect(result.csvText).toBe(
-        "Game,Barcode,Badge Name,Checked Out,Checked In\n'@Game,1,'=evil(),2026-05-01T12:00:00.000Z,\n",
+        "Game,Barcode,Badge Name,Checked Out,Checked In,Convention\n'@Game,1,'=evil(),2026-05-01T12:00:00.000Z,,Geekway 2026\n",
+      );
+    });
+
+    it.each([5, undefined])(
+      'limits the plays to convention %s',
+      async (conventionId) => {
+        mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+
+        await controller.exportPlaysByCollectionId(2, conventionId);
+
+        expect(mockCtx.prisma.checkOut.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { copy: { collectionId: 2 }, attendee: { conventionId } },
+          }),
+        );
+      },
+    );
+
+    it('exports only the header when there are no plays', async () => {
+      mockCtx.prisma.checkOut.findMany.mockResolvedValue([]);
+      jest
+        .spyOn(collectionService, 'collection')
+        .mockResolvedValue({ id: 2, name: 'Library' } as any);
+
+      await expect(controller.exportPlaysByCollectionId(2, 5)).resolves.toEqual(
+        {
+          csvText:
+            'Game,Barcode,Badge Name,Checked Out,Checked In,Convention\n',
+          collectionName: 'Library',
+        },
       );
     });
   });

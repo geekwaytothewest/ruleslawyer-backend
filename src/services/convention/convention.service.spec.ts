@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConventionService } from './convention.service';
 import { MockContext, Context, createMockContext } from '../prisma/context';
@@ -803,6 +809,117 @@ describe('ConventionService', () => {
     });
   });
 
+  describe('syncTabletopEventsAttendee', () => {
+    const credentials = { userName: 'ada', password: 'p', apiKey: 'k' };
+    const sync = () =>
+      service.syncTabletopEventsAttendee(credentials, 3, 5, ctx);
+
+    beforeEach(() => {
+      mockCtx.prisma.attendee.findUnique.mockResolvedValue({
+        conventionId: 3,
+        tteBadgeId: 'badge-a',
+        tteBadgeNumber: 12,
+      } as any);
+    });
+
+    it("syncs only the attendee's own badge", async () => {
+      const spy = jest
+        .spyOn(service, 'syncTabletopEventsAttendees')
+        .mockResolvedValue(1);
+
+      await sync();
+
+      expect(spy).toHaveBeenCalledWith(
+        { ...credentials, tteBadgeId: 'badge-a', tteBadgeNumber: 12 },
+        3,
+        ctx,
+      );
+    });
+
+    it.each([
+      ['is missing', null, NotFoundException],
+      [
+        'is at another convention',
+        { conventionId: 4, tteBadgeId: 'badge-a', tteBadgeNumber: 12 },
+        NotFoundException,
+      ],
+      [
+        'has no Tabletop.Events badge id',
+        { conventionId: 3, tteBadgeId: null, tteBadgeNumber: 12 },
+        BadRequestException,
+      ],
+      [
+        'was disconnected from Tabletop.Events',
+        { conventionId: 3, tteBadgeId: 'badge-a', tteBadgeNumber: null },
+        BadRequestException,
+      ],
+    ])(
+      'refuses, without syncing anyone, when the attendee %s',
+      async (_, attendee, error) => {
+        mockCtx.prisma.attendee.findUnique.mockResolvedValue(attendee as any);
+        const spy = jest.spyOn(service, 'syncTabletopEventsAttendees');
+
+        await expect(sync()).rejects.toBeInstanceOf(error);
+        expect(spy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses while an import is running', async () => {
+      service['importInProgress'] = true;
+      await expect(sync()).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    const axiosError = (status?: number) => ({
+      isAxiosError: true,
+      config: { data: 'password' },
+      response: status ? { status } : undefined,
+    });
+
+    it.each([
+      ['no badges found', BadRequestException, /no matching badge/],
+      ['something new', BadRequestException, /something new/],
+      [axiosError(401), BadRequestException, /Check the user name/],
+      [axiosError(404), BadRequestException, /could not find/],
+      [axiosError(500), BadGatewayException, /not responding/],
+      [axiosError(), BadGatewayException, /not responding/],
+      [
+        new Prisma.PrismaClientKnownRequestError('taken', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+        ConflictException,
+        /already has the badge number/,
+      ],
+      [new TypeError('bug'), TypeError, /bug/],
+    ])('explains a failure (%#)', async (failure, error, message) => {
+      jest
+        .spyOn(service, 'syncTabletopEventsAttendees')
+        .mockRejectedValue(failure);
+
+      const thrown = await sync().catch((ex) => ex);
+
+      expect(thrown).toBeInstanceOf(error);
+      expect(thrown.message).toMatch(message);
+    });
+
+    it("reports a badge that isn't at the linked convention", async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 3,
+        typeId: 1,
+        startDate: new Date('2026-05-01'),
+        tteConventionId: 'fakeid',
+      } as any);
+      const tte = service['tteService'];
+      jest.spyOn(tte, 'getSession').mockResolvedValue('session');
+      jest
+        .spyOn(tte, 'getBadgeTypes')
+        .mockResolvedValue([{ id: 1, name: 'Standard' }]);
+      jest.spyOn(tte, 'getBadge').mockResolvedValue(null);
+
+      await expect(sync()).rejects.toThrow(/no matching badge/);
+    });
+  });
+
   describe('startImportAttendeesCSV', () => {
     it('launches the csv import in the background and returns "started"', () => {
       const spy = jest
@@ -1503,6 +1620,9 @@ describe('ConventionService', () => {
       });
       expect(call.where.AND[1].OR).toContainEqual({
         badgeName: { search: 'ada' },
+      });
+      expect(call.where.AND[1].OR).toContainEqual({
+        badgeNumber: { contains: 'ada', mode: 'insensitive' },
       });
       // count uses the same filtered where.
       expect(mockCtx.prisma.attendee.count).toHaveBeenCalledWith({

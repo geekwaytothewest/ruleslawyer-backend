@@ -659,6 +659,7 @@ describe('ConventionController', () => {
           email: null,
           pronouns: { connect: { id: 4 } },
           user: { disconnect: true },
+          tteBadgeNumber: null,
         },
       });
     });
@@ -903,6 +904,28 @@ describe('ConventionController', () => {
         Reflect.getMetadata(
           '__guards__',
           ConventionController.prototype.setPrizeEligibility,
+        ),
+      ).toEqual([JwtAuthGuard, ConventionAdminGuard]);
+    });
+  });
+
+  describe('syncTabletopEventsAttendee', () => {
+    it('syncs the attendee in the path', async () => {
+      const spy = jest
+        .spyOn(controller['conventionService'], 'syncTabletopEventsAttendee')
+        .mockResolvedValue();
+      const credentials = { userName: 'ada', password: 'p', apiKey: 'k' };
+
+      await controller.syncTabletopEventsAttendee('3', 5, credentials);
+
+      expect(spy).toHaveBeenCalledWith(credentials, 3, 5, controller.ctx);
+    });
+
+    it('is limited to convention admins', () => {
+      expect(
+        Reflect.getMetadata(
+          '__guards__',
+          ConventionController.prototype.syncTabletopEventsAttendee,
         ),
       ).toEqual([JwtAuthGuard, ConventionAdminGuard]);
     });
