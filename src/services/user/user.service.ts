@@ -169,6 +169,15 @@ export class UserService {
     }
   }
 
+  /** Whether any attendee record, at any convention, is linked to the user. */
+  async hasBadges(userId: number, ctx: Context): Promise<boolean> {
+    const badge = await ctx.prisma.attendee.findFirst({
+      where: { userId },
+      select: { id: true },
+    });
+    return !!badge;
+  }
+
   // What the user's badges have won, most recently certified draw first. Wins
   // are provisional until their draw is certified, so the others are left out:
   // a redraw could still take them away.

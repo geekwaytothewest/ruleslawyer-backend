@@ -97,6 +97,24 @@ describe('PermissionsController', () => {
       expect(result.conventions).toHaveLength(1);
     });
 
+    it.each([
+      [true, { id: 1 }],
+      [false, null],
+    ])('says whether the user has badges (%s)', async (hasBadges, badge) => {
+      mockCtx.prisma.user.findUnique.mockResolvedValue({ id: 5 } as any);
+      mockCtx.prisma.userOrganizationPermissions.findMany.mockResolvedValue([]);
+      mockCtx.prisma.organization.findMany.mockResolvedValue([]);
+      mockCtx.prisma.userConventionPermissions.findMany.mockResolvedValue([]);
+      mockCtx.prisma.attendee.findFirst.mockResolvedValue(badge as any);
+
+      const result = await controller.getPermissions('5', { id: 5 });
+
+      expect(result.hasBadges).toBe(hasBadges);
+      expect(mockCtx.prisma.attendee.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 5 } }),
+      );
+    });
+
     it('returns every organization for a super admin viewing their own permissions', async () => {
       mockCtx.prisma.user.findUnique.mockResolvedValue({
         id: 5,

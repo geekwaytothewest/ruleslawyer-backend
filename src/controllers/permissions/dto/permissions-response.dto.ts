@@ -14,4 +14,7 @@ export class PermissionsResponseDto {
 
   @ApiProperty({ type: UserConventionPermissionsEntity, isArray: true })
   conventions: UserConventionPermissionsEntity[];
+
+  /** Whether the user has a badge at any convention. */
+  hasBadges: boolean;
 }
