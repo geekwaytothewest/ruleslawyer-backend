@@ -107,6 +107,11 @@ describe('LibrarianGuard', () => {
     await expect(activate({ id: 9 })).resolves.toBe(false);
   });
 
+  it('keeps out non-staff when the organization is missing', async () => {
+    organizationWithUsers.mockResolvedValue(null);
+    await expect(activate({ id: 9 })).resolves.toBe(false);
+  });
+
   it('rejects a bad convention id without querying', async () => {
     await expect(activate({ id: 9 }, 'abc')).resolves.toBe(false);
     expect(conventionWithUsers).not.toHaveBeenCalled();

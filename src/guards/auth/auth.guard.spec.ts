@@ -85,6 +85,16 @@ describe('JwtAuthGuard', () => {
       expect(throttler.canActivate).not.toHaveBeenCalled();
     });
 
+    it('refuses, without throttling, when passport returns false', async () => {
+      passportCanActivate().mockResolvedValue(false);
+      const throttler = createMock<UserThrottlerGuard>();
+
+      await expect(
+        new JwtAuthGuard(throttler).canActivate(getContext()),
+      ).resolves.toBe(false);
+      expect(throttler.canActivate).not.toHaveBeenCalled();
+    });
+
     it('propagates the throttler rejection', async () => {
       passportCanActivate().mockResolvedValue(true);
       const throttler = createMock<UserThrottlerGuard>({

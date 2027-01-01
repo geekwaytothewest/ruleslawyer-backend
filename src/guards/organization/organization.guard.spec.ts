@@ -319,6 +319,81 @@ describe('OrganizationGuard', () => {
     expect(await readGuard.canActivate(context)).toBeFalsy();
   });
 
+  it('read guard lets in read-only members, but not members with no role', async () => {
+    const context = createMock<ExecutionContext>({
+      getArgByIndex: () => ({
+        user: { user: { id: 2, superAdmin: false } },
+        params: { id: 1 },
+      }),
+    });
+    const mockMember = (roles: object) =>
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 1,
+        ownerId: 1,
+        users: [{ id: 1, userId: 2, admin: false, librarian: false, ...roles }],
+      } as never);
+
+    mockMember({ readOnly: true });
+    expect(await readGuard.canActivate(context)).toBe(true);
+
+    mockMember({ readOnly: false });
+    expect(await readGuard.canActivate(context)).toBe(false);
+  });
+
+  describe('write guard access', () => {
+    const activate = (request: object) =>
+      writeGuard.canActivate(
+        createMock<ExecutionContext>({
+          getArgByIndex: () => ({
+            user: { user: { id: 2, superAdmin: false } },
+            ...request,
+          }),
+        }),
+      );
+
+    const mockOrg = (org: object) =>
+      mockCtx.prisma.organization.findUnique.mockResolvedValue({
+        id: 1,
+        ownerId: 99,
+        users: [],
+        ...org,
+      } as never);
+
+    it('refuses a request with no user, without looking up the org', async () => {
+      expect(await activate({ user: undefined, params: { id: 1 } })).toBe(
+        false,
+      );
+      expect(mockCtx.prisma.organization.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('refuses a request with no org id, without looking up the org', async () => {
+      expect(await activate({ params: {}, body: {} })).toBe(false);
+      expect(mockCtx.prisma.organization.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('falls back to body.organizationId', async () => {
+      mockOrg({ ownerId: 2 });
+
+      expect(await activate({ params: {}, body: { organizationId: 3 } })).toBe(
+        true,
+      );
+      expect(mockCtx.prisma.organization.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 3 } }),
+      );
+    });
+
+    it('refuses members who are not admins', async () => {
+      mockOrg({
+        users: [
+          { id: 1, userId: 2, admin: false, librarian: true, geekGuide: true },
+          { id: 2, userId: 3, admin: true },
+        ],
+      });
+
+      expect(await activate({ params: { id: 1 } })).toBe(false);
+    });
+  });
+
   // All three guards resolve the org id from the same fallback chain:
   // params.id -> params.orgId -> body.organizationId. These cases supply
   // conflicting values across sources and assert the lookup used the
