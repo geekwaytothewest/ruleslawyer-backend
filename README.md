@@ -130,17 +130,41 @@ Set up a real deployment through Bruno or Swagger. For local development, you ca
 ### Local development: example data
 
 > [!WARNING]
-> Never run the example seed against production. It adds about 19,000 fake attendees and two super admin accounts, and there is no script to remove them.
+> Never run the example seed against production. It adds about 39,000 fake attendees, two super admin accounts, and accounts with other roles, and there is no script to remove them.
 
 [`prisma/example-seed.ts`](prisma/example-seed.ts) creates:
 
 - Four made-up organizations, each with a small convention (300–500 attendees) and a large one (3,000–5,000 attendees), each with its own convention type.
-- One game collection per organization, linked to both of its conventions. Each has one copy of 500 games picked from the BoardGameGeek top 2000.
+- The 2026 edition of each of those conventions, already over, with the same attendees, all checked in.
+- Meeple Meridian: Always On, a small convention that is on now. It starts the day before you run the seed and lasts four days. Most attendees are checked in, some games are out, and Play and Win is open. It has its own library.
+- Cardboard Cascade Drought 2027, a cancelled convention.
+- One game library per organization, linked to all of its conventions except Always On. Each has one copy of 500 games picked from the BoardGameGeek top 2000, with made-up player counts, play times, weights, and descriptions.
+- A Play and Win collection and a door prize collection for each 2026 convention and Always On.
+- About 2.5 checkouts per attendee at the 2026 conventions, all returned. 80% of the Play and Win checkouts have a play entered, with two to four players, their ratings, and whether they want to win.
+- Prize draws for the 2026 conventions, described below.
+- Some less usual data to test with: lost badges and their replacements, attendees who can't win prizes, retired copies, and unrated plays.
 - BoardGameGeek sync turned on for Meeple Meridian and Dicehaven, and off for the other two, so you can try both. Syncing also needs `BOARDGAMEGEEK_API_TOKEN` to be set; see [BOARDGAMEGEEK.md](Documentation/BOARDGAMEGEEK.md).
-- Attendees with generated names, pronouns, `@example.com` emails, badge numbers, barcodes, and registration codes.
+- Attendees with generated names, pronouns, `@example.com` emails, badge numbers, barcodes, badge types, and registration codes. Each convention has two registration dates.
 - Two super admin users: the owner of all four organizations (`admin@example.com` by default) and `coadmin@example.com`.
 
-It does not create checkouts, plays, or prize winners.
+- An account for each role, in every organization. To sign in as one, create an Auth0 user with the same email:
+
+  | Email | Role |
+  | ----- | ---- |
+  | `librarian@example.com` | Librarian |
+  | `kiosk@example.com` | Kiosk |
+  | `readonly@example.com` | Read only |
+  | `geekguide1@example.com` to `geekguide3@example.com` | Geek guide, with a badge at every convention |
+  | `attendee@example.com` | None, but has a badge at every convention |
+
+Each organization's 2026 conventions are at a different stage of their prize draws, for both Play and Win and door prizes:
+
+| Organization | Draws |
+| ------------ | ----- |
+| Meeple Meridian | Certified |
+| Dicehaven | Drawn but not certified. Critical Mass 2026 also has a voided Play and Win draw. |
+| Cardboard Cascade | Not drawn. Play and Win is closed, so you can run both draws. |
+| Turn Order Expo | Not drawn, and Play and Win is still open. Close it to run that draw. |
 
 With the backend container running, and once it has finished compiling:
 
@@ -150,13 +174,16 @@ docker exec -e SEED_ADMIN_EMAIL=you@example.com ruleslawyer-backend node dist/pr
 
 Set `SEED_ADMIN_EMAIL` to the email you sign in to Auth0 with. If that account doesn't exist yet, it is created as a super admin, and you claim it the first time you sign in. This matters on an empty database: the first person to sign in only becomes super admin automatically if there are no users, and the seed creates some. If the account already exists, it becomes the owner of the new organizations but its super admin setting is not changed.
 
-The data comes from fixed random seeds, so everyone gets the same names and games (registration codes are random). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`.
+The data comes from fixed random seeds, so everyone gets the same names and games (registration codes, prize winners, and who has a game out at Always On vary). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`, with two exceptions:
+
+- If Always On is over, it moves back to the present, along with its checkouts.
+- Games in the example organizations that have no details, and haven't been synced with BoardGameGeek, get made-up ones.
 
 To change the data, edit these files:
 
 | File | Contains |
 | ---- | -------- |
-| [`prisma/example-seed.ts`](prisma/example-seed.ts) | Organizations, conventions, attendee ranges, pronouns, and games per collection |
+| [`prisma/example-seed.ts`](prisma/example-seed.ts) | Organizations, conventions, draws, role accounts, attendee ranges, pronouns, games per collection, and checkouts per attendee |
 | [`prisma/example-data/names.ts`](prisma/example-data/names.ts) | First and last names for attendees |
 | [`prisma/example-data/bgg-top-games.ts`](prisma/example-data/bgg-top-games.ts) | Snapshot of the BoardGameGeek top 2000, so the seed needs no network access |
 
