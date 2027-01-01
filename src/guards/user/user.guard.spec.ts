@@ -71,6 +71,20 @@ describe('UserGuard', () => {
     expect(authed).toBeFalsy();
   });
 
+  it.each([
+    ['allows', "the signed-in user's", 'me@test.dev', true],
+    ['refuses', "someone else's", 'other@test.dev', false],
+  ])('%s %s email as :id', (_, __, id, allowed) => {
+    const context = createMock<ExecutionContext>({
+      getArgByIndex: () => ({
+        user: { user: { id: 2, email: 'me@test.dev', superAdmin: false } },
+        params: { id },
+      }),
+    });
+
+    expect(guard.canActivate(context)).toBe(allowed);
+  });
+
   // "me" is the signed-in user; the guard swaps in their id for the handler.
   it('allows "me" and rewrites :id to the signed-in user\'s id', () => {
     const request = {

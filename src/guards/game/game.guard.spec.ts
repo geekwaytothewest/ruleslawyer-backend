@@ -136,6 +136,20 @@ describe('GameGuard', () => {
       expect(await guard.canActivate(context)).toBeFalsy();
     });
 
+    it("should return false if the game's organization is not found", async () => {
+      const context = createMock<ExecutionContext>({
+        getArgByIndex: () => ({
+          user: { user: { id: 1, superAdmin: false } },
+          params: { id: 1 },
+        }),
+      });
+
+      mockCtx.prisma.game.findUnique.mockResolvedValue(game);
+      mockCtx.prisma.organization.findUnique.mockResolvedValue(null);
+
+      expect(await guard.canActivate(context)).toBe(false);
+    });
+
     // The game id resolves from params.id, falling back to params.gameId.
     // Supply both with conflicting values and assert the lookup used the
     // higher-priority source, so a reordered fallback would fail.
