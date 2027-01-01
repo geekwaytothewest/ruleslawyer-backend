@@ -494,6 +494,50 @@ describe('CollectionService', () => {
     });
   });
 
+  describe('collectionCopiesByGames caching', () => {
+    beforeEach(() => {
+      mockCtx.prisma.collection.findUnique.mockImplementation((async () => ({
+        id: 1,
+      })) as any);
+      mockCtx.prisma.$transaction.mockResolvedValue([[], 0] as any);
+    });
+
+    const loads = () => mockCtx.prisma.$transaction.mock.calls.length;
+
+    it('shares a page between callers', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      // Query strings arrive as text.
+      await service.collectionCopiesByGames(
+        1,
+        '50' as any,
+        '',
+        ctx,
+        '1' as any,
+      );
+      expect(loads()).toBe(1);
+    });
+
+    it('keeps collections, pages and page sizes apart', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(2, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, '', ctx, 2);
+      await service.collectionCopiesByGames(1, 100, '', ctx, 1);
+      expect(loads()).toBe(4);
+    });
+
+    it('reloads when asked for fresh data', async () => {
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, '', ctx, 1, true);
+      expect(loads()).toBe(2);
+    });
+
+    it('does not keep searches', async () => {
+      await service.collectionCopiesByGames(1, 50, 'catan', ctx, 1);
+      await service.collectionCopiesByGames(1, 50, 'catan', ctx, 1);
+      expect(loads()).toBe(2);
+    });
+  });
+
   describe('collectionCopiesByGames with a filter', () => {
     it('builds a name-search where clause when a filter is supplied', async () => {
       mockCtx.prisma.collection.findUnique.mockResolvedValue({ id: 1 } as any);

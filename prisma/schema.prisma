@@ -113,6 +113,7 @@ model Attendee {
   @@unique([conventionId, barcode])
   @@unique([conventionId, tteBadgeNumber])
   @@unique([conventionId, userId])
+  @@index([userId])
 }
 
 /// A category of badge (e.g. attendee, exhibitor, staff) assignable to attendees.
@@ -318,6 +319,7 @@ model Copy {
   @@unique([collectionId, barcodeLabel])
   @@unique([organizationId, barcode])
   @@unique([organizationId, barcodeLabel])
+  @@index([gameId])
 }
 
 /// A library lending event: an attendee borrows a copy. An open checkout has a
@@ -338,6 +340,10 @@ model CheckOut {
   submitted  Boolean   @default(false)
   /// Draw wins awarded from this play.
   drawWins   DrawWin[]
+
+  /// Finds a copy's latest checkout, which says whether it's out.
+  @@index([copyId, checkOut])
+  @@index([attendeeId])
 }
 
 /// One attendee's participation in a CheckOut (a game session), capturing their
@@ -355,6 +361,7 @@ model Player {
   wantToWin  Boolean
 
   @@unique([checkOutId, attendeeId])
+  @@index([attendeeId])
 }
 
 /// A specific convention event run by an organization, with dates, branding,

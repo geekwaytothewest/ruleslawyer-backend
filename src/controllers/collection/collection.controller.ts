@@ -75,7 +75,14 @@ export class CollectionController {
 
   @UseGuards(JwtAuthGuard, CollectionReadGuard)
   @ApiOkResponse({
-    description: 'Paginated copies for the collection, grouped by game.',
+    description:
+      'Paginated copies for the collection, grouped by game. Without a filter, may be up to 10 seconds old.',
+  })
+  @ApiQuery({
+    name: 'fresh',
+    required: false,
+    description:
+      "'true' to skip the cached copy, e.g. to show a change just made.",
   })
   @Get(':colId/copiesByGames')
   async collectionCopiesByGames(
@@ -83,6 +90,7 @@ export class CollectionController {
     @Query('limit') limit: number,
     @Query('filter') filter: string,
     @Query('page') page: number,
+    @Query('fresh') fresh?: string,
   ) {
     const col = this.collectionService.collectionCopiesByGames(
       Number(colId),
@@ -90,6 +98,7 @@ export class CollectionController {
       filter,
       this.ctx,
       page,
+      fresh === 'true',
     );
 
     if (!col) {

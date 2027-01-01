@@ -77,7 +77,18 @@ describe('CollectionController', () => {
         '',
         ctx,
         2,
+        false,
       );
+    });
+
+    it('passes on a request for fresh data', async () => {
+      const spy = jest
+        .spyOn(collectionService, 'collectionCopiesByGames')
+        .mockResolvedValue({ id: 1, games: [] } as any);
+
+      await controller.collectionCopiesByGames(1, 10, '', 2, 'true');
+
+      expect(spy).toHaveBeenCalledWith(1, 10, '', ctx, 2, true);
     });
   });
 
