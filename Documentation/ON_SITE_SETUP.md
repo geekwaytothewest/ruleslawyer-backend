@@ -18,7 +18,7 @@ authenticates through Auth0. The pieces you interact with on the floor:
 | Station            | What it runs                                   | Used by                  |
 | ------------------ | ---------------------------------------------- | ------------------------ |
 | Library checkout   | Librarian frontend (`/legacy/librarian`) + scanner | Library attendants       |
-| Play & Win kiosk   | Play-prize-entry frontend (`/legacy/playandwin`) | Attendees (self-serve)   |
+| Play & Win kiosk   | Rules Lawyer dashboard (`/`), signed in as a kiosk | Attendees (self-serve)   |
 | Admin station      | Board-game-admin frontend (`/legacy/admin`) + Rules Lawyer dashboard (`/`)    | Convention admins    |
 | Prize drawings     | Rules Lawyer dashboard (`/`) + label printer   | Convention and organization admins |
 
@@ -43,8 +43,11 @@ public host; routes and hosts are listed in [`../DEPLOYMENT.md`](../DEPLOYMENT.m
 
 ### Play & Win kiosks (one or more)
 
-- A kiosk device running the **play-prize-entry** frontend (`/legacy/playandwin`).
-  Geekway uses iPads in kiosk/guided-access mode.
+- A kiosk device signed in to the **Rules Lawyer dashboard** (`/`) with an account
+  that has the `kiosk` role and no badge. While the convention is running, it
+  opens straight to the Play & Win kiosk
+  (`/dashboard/convention/:conId/playandwin`). Geekway uses iPads in
+  kiosk/guided-access mode.
 - These are self-serve: attendees record the games they've played so they're
   eligible for the Play and Win drawing.
 - Lock the device to the single tab/URL so attendees can't navigate away.
