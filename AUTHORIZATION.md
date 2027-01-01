@@ -253,12 +253,14 @@ non-existent attendee id is rejected (`false`) even for a super admin.
 
 ### Convention-operations guards (librarian scoped)
 
-Used for floor operations during a convention. They verify the convention
-belongs to the org in the route, then check convention/org roles.
+Used for floor operations during a convention. Except for `LibrarianGuard`,
+whose routes carry no org, they verify the convention belongs to the org in the
+route. They then check convention/org roles.
 
 | Guard | File | Allows when (after super-admin bypass) |
 |-------|------|----------------------------------------|
 | `CheckOutGuard` | [check-out/check-out.guard.ts](src/guards/check-out/check-out.guard.ts) | Convention `admin`/`librarian`, or org owner, or org `admin`/`librarian`. Requires `orgId`/`id` + `conId`, and verifies the convention belongs to that org. |
+| `LibrarianGuard` | [librarian/librarian.guard.ts](src/guards/librarian/librarian.guard.ts) | Same people as `CheckOutGuard`: convention `admin`/`librarian`, or org owner, or org `admin`/`librarian`. Takes only `conId` and resolves the org from the convention. Used for every `/api/librarian` route. |
 | `PrizeEntryGuard` | [prize-entry/prize-entry.guard.ts](src/guards/prize-entry/prize-entry.guard.ts) | Convention `admin`/`librarian`/`attendee`, or org owner, or org `admin`/`librarian`. |
 
 ### Permission-management guards

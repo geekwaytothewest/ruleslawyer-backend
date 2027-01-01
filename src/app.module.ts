@@ -24,6 +24,7 @@ import { ConventionTypeModule } from './modules/convention-type/convention-type.
 import { DrawModule } from './modules/draw/draw.module';
 import { PushModule } from './modules/push/push.module';
 import { QrModule } from './modules/qr/qr.module';
+import { LibrarianModule } from './modules/librarian/librarian.module';
 import { RateLimitModule } from './modules/rate-limit/rate-limit.module';
 
 const routes = [
@@ -87,6 +88,10 @@ const routes = [
     path: '/api/push',
     module: PushModule,
   },
+  {
+    path: '/api/librarian',
+    module: LibrarianModule,
+  },
 ];
 
 @Module({
@@ -110,6 +115,7 @@ const routes = [
     QrModule,
     DrawModule,
     PushModule,
+    LibrarianModule,
     ClsModule.forRoot({
       global: true,
       middleware: {
