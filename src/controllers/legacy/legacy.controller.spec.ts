@@ -68,6 +68,7 @@ describe('LegacyController', () => {
             },
           ],
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ];
@@ -107,6 +108,7 @@ describe('LegacyController', () => {
             },
           ],
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ];
@@ -126,6 +128,7 @@ describe('LegacyController', () => {
           organizationId: 1,
           public: false,
           allowWinning: false,
+          prizeType: null,
           archived: false,
           copies: [
             {
@@ -2505,6 +2508,7 @@ describe('LegacyController', () => {
         organizationId: 1,
         public: false,
         allowWinning: true,
+        prizeType: null,
         archived: false,
       });
 
@@ -2525,6 +2529,7 @@ describe('LegacyController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 

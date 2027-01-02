@@ -10,12 +10,13 @@ import {
 } from '@nestjs/common';
 import { parse } from 'csv-parse';
 import { Context } from '../prisma/context';
-import { Collection, Copy, Prisma } from '@prisma/client';
+import { Collection, Copy, DrawType, Prisma } from '@prisma/client';
 import { CopyService } from '../copy/copy.service';
 import { RuleslawyerLogger } from '../../utils/ruleslawyer.logger';
 import { gameNameSearchClauses } from '../../utils/game-name-search';
 import { gameListOmit, listedCopyGameSelect } from '../../utils/game-list';
 import { withLatestCopyCheckOuts } from '../../utils/latest-check-outs';
+import { collectionListInclude } from '../../utils/collection-include';
 import { ShortCache } from '../../utils/short-cache';
 
 // Upper bound on games returned per page by collectionCopiesByGames, including
@@ -44,7 +45,7 @@ export class CollectionService {
     const query: Prisma.CollectionFindUniqueArgs = {
       where: { id: Number(id) },
       include: {
-        _count: true,
+        ...collectionListInclude,
         conventions: true,
       },
     };
@@ -245,9 +246,7 @@ export class CollectionService {
       where: {
         organizationId: orgId,
       },
-      include: {
-        _count: true,
-      },
+      include: collectionListInclude,
       orderBy: {
         name: 'asc',
       },
@@ -260,6 +259,7 @@ export class CollectionService {
     name: string,
     allowWinning: boolean,
     ctx: Context,
+    prizeType?: DrawType | null,
   ) {
     try {
       this.logger.log(
@@ -270,6 +270,7 @@ export class CollectionService {
           name: name,
           organizationId: Number(orgId),
           allowWinning: allowWinning,
+          prizeType,
           ...(conId !== undefined && {
             conventions: {
               create: {
@@ -292,11 +293,15 @@ export class CollectionService {
     name: string,
     allowWinning: boolean,
     ctx: Context,
+    prizeType?: DrawType | null,
   ) {
     try {
       this.logger.log(
         `Updating collection with name=${name}, id=${id}, allowWinning=${allowWinning}`,
       );
+      if (prizeType !== undefined) {
+        await this.checkPrizeTypeChange(id, prizeType, ctx);
+      }
       return await ctx.prisma.collection.update({
         where: {
           id: id,
@@ -304,6 +309,7 @@ export class CollectionService {
         data: {
           name: name,
           allowWinning: allowWinning,
+          prizeType,
         },
       });
     } catch (ex) {
@@ -311,6 +317,24 @@ export class CollectionService {
         `Failed to update collection with name=${name}, id=${id}, allowWinning=${allowWinning}, ex=${ex}`,
       );
       return Promise.reject(ex);
+    }
+  }
+
+  /** A certified draw is final, so the type it was drawn as is too. */
+  private async checkPrizeTypeChange(
+    id: number,
+    prizeType: DrawType | null,
+    ctx: Context,
+  ) {
+    const certified = await ctx.prisma.collection.findFirst({
+      where: { id, draws: { some: { certifiedAt: { not: null } } } },
+      select: { prizeType: true },
+    });
+
+    if (certified && certified.prizeType !== prizeType) {
+      throw new ConflictException(
+        "the prize type can't be changed once a draw is certified",
+      );
     }
   }
 
@@ -348,6 +372,13 @@ export class CollectionService {
           }
         }
 
+        const prizeType: DrawType | null = fields?.prizeType?.value || null;
+
+        if (prizeType && !Object.values(DrawType).includes(prizeType)) {
+          this.logger.error(`Invalid prize type, prizeType=${prizeType}`);
+          return reject(new BadRequestException('invalid prize type'));
+        }
+
         let collection: Collection | null = null;
 
         try {
@@ -360,6 +391,7 @@ export class CollectionService {
               organizationId: Number(orgId),
               allowWinning:
                 fields?.allowWinning?.value === 'true' ? true : false,
+              prizeType,
             },
           });
         } catch (ex) {

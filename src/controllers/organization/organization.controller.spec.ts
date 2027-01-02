@@ -187,6 +187,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -447,6 +448,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -456,6 +458,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -507,6 +510,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -516,6 +520,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -713,6 +718,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: true,
+        prizeType: null,
         archived: false,
       });
 

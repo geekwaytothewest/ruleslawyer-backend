@@ -240,6 +240,9 @@ model Collection {
   public         Boolean                 @default(false)
   /// Whether copies in this collection may be won as prizes.
   allowWinning   Boolean                 @default(false)
+  /// What the collection's copies are prizes for. When set, only this type of
+  /// draw can be run or certified; null allows either.
+  prizeType      DrawType?
   archived       Boolean                 @default(false)
   conventions    ConventionCollections[]
   draws          Draw[]

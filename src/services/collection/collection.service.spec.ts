@@ -36,6 +36,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -53,6 +54,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
       mockCtx.prisma.$transaction.mockResolvedValue([
@@ -108,6 +110,7 @@ describe('CollectionService', () => {
           organizationId: 1,
           public: false,
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ]);
@@ -126,6 +129,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -175,6 +179,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -184,6 +189,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -211,6 +217,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -220,6 +227,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -229,6 +237,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -262,6 +271,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -271,6 +281,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -280,6 +291,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -405,6 +417,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -414,6 +427,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -440,6 +454,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -628,6 +643,30 @@ describe('CollectionService', () => {
   });
 
   describe('updateCollection', () => {
+    it.each([
+      ['not certified', null, 'DOOR_PRIZES', true],
+      ['certified, type kept', 'PLAY_AND_WIN', 'PLAY_AND_WIN', true],
+      ['certified, type changed', 'PLAY_AND_WIN', 'DOOR_PRIZES', false],
+      ['certified, type cleared', 'PLAY_AND_WIN', null, false],
+    ] as const)('sets the prize type: %s', async (_, certified, next, ok) => {
+      mockCtx.prisma.collection.findFirst.mockResolvedValue(
+        certified && ({ prizeType: certified } as any),
+      );
+      mockCtx.prisma.collection.update.mockResolvedValue({ id: 1 } as any);
+
+      const update = service.updateCollection(1, 'Name', true, ctx, next);
+
+      if (ok) {
+        await update;
+        expect(
+          mockCtx.prisma.collection.update.mock.calls[0][0].data.prizeType,
+        ).toBe(next);
+      } else {
+        await expect(update).rejects.toThrow('once a draw is certified');
+        expect(mockCtx.prisma.collection.update).not.toHaveBeenCalled();
+      }
+    });
+
     it('updates a collection', async () => {
       mockCtx.prisma.collection.update.mockResolvedValue({
         id: 1,

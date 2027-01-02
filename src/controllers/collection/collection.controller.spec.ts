@@ -132,10 +132,17 @@ describe('CollectionController', () => {
       const result = await controller.updateCollection(1, {
         name: 'My Collection',
         allowWinning: true,
+        prizeType: 'DOOR_PRIZES',
       } as any);
 
       expect(result).toEqual({ id: 1 });
-      expect(spy).toHaveBeenCalledWith(1, 'My Collection', true, ctx);
+      expect(spy).toHaveBeenCalledWith(
+        1,
+        'My Collection',
+        true,
+        ctx,
+        'DOOR_PRIZES',
+      );
     });
   });
 

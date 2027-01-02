@@ -88,6 +88,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -113,6 +114,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -140,6 +142,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -180,6 +183,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -222,6 +226,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -262,6 +267,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -304,6 +310,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -344,6 +351,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -387,6 +395,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -428,6 +437,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -647,6 +657,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
@@ -687,6 +698,7 @@ describe('CollectionGuard', () => {
       name: 'Test Library',
       public: false,
       allowWinning: false,
+      prizeType: null,
       archived: false,
     });
 
