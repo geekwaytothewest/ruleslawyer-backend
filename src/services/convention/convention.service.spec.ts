@@ -1535,7 +1535,9 @@ describe('ConventionService', () => {
           include: {
             pronouns: true,
             badgeType: true,
-            user: { select: { id: true, email: true, name: true, username: true } },
+            user: {
+              select: { id: true, email: true, name: true, username: true },
+            },
           },
           take: 50,
           skip: 0,

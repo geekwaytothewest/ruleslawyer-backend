@@ -307,7 +307,7 @@ export class ConventionController {
 
   // Admin-only: searches every account on the platform, not just this
   // convention's, so it is limited to admins, needs 3+ characters, and returns
-  // a short list of id, email and name.
+  // a short list of id, email, name and username.
   @UseGuards(JwtAuthGuard, ConventionAdminGuard)
   @ApiOkResponse({
     type: UserSummaryEntity,
