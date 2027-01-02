@@ -44,6 +44,8 @@ docker compose --profile all up
 
 On startup the backend container automatically runs Prisma migrations and seeds the database, so no manual migration step is required.
 
+When the API and the Ruleslawyer dashboard are both up, the `ready` container prints a link to the dashboard and exits. If you started with `-d`, run `docker compose logs -f ready` to see it (`ready-dev` with the `dev` profile).
+
 | Service             | URL                                |
 | ------------------- | ---------------------------------- |
 | Backend             | http://localhost:8080              |
@@ -151,6 +153,7 @@ Set up a real deployment through Bruno or Swagger. For local development, you ca
 - The 2026 edition of each of those conventions, already over, with the same attendees, all checked in.
 - Meeple Meridian: Always On, a small convention that is on now. It starts the day before you run the seed and lasts four days. Most attendees are checked in, some games are out, and Play and Win is open. It has its own library.
 - A badge at Always On for the admin user, with Play and Win games in each state: one checked out, three checked in with no play submitted, and three checked in with one.
+- A badge and a door prize for the admin user at two 2026 conventions: one already certified, at Meeple Meridian: Pocket Edition 2026, and one still waiting to be, at Dicehaven Short Rest 2026.
 - Cardboard Cascade Drought 2027, a cancelled convention.
 - One game library per organization, linked to all of its conventions except Always On. Each has one copy of 500 games picked from the BoardGameGeek top 2000, with made-up player counts, play times, weights, and descriptions.
 - A Play and Win collection and a door prize collection for each 2026 convention and Always On.
@@ -160,7 +163,6 @@ Set up a real deployment through Bruno or Swagger. For local development, you ca
 - BoardGameGeek sync turned on for Meeple Meridian and Dicehaven, and off for the other two, so you can try both. Syncing also needs `BOARDGAMEGEEK_API_TOKEN` to be set; see [BOARDGAMEGEEK.md](Documentation/BOARDGAMEGEEK.md).
 - Attendees with generated names, pronouns, `@example.com` emails, badge numbers, barcodes, badge types, and registration codes. Each convention has two registration dates.
 - Two super admin users: the owner of all four organizations (`admin@example.com` by default) and `coadmin@example.com`.
-
 - An account for each role, in every organization. To sign in as one, create an Auth0 user with the same email:
 
   | Email | Role |
@@ -175,8 +177,8 @@ Each organization's 2026 conventions are at a different stage of their prize dra
 
 | Organization | Draws |
 | ------------ | ----- |
-| Meeple Meridian | Certified |
-| Dicehaven | Drawn but not certified. Critical Mass 2026 also has a voided Play and Win draw. |
+| Meeple Meridian | Certified. The admin user has won a door prize at Pocket Edition 2026. |
+| Dicehaven | Drawn but not certified. The admin user always wins a door prize at Short Rest 2026, so you can certify that draw to see what a winner sees. Critical Mass 2026 also has a voided Play and Win draw. |
 | Cardboard Cascade | Not drawn. Play and Win is closed, so you can run both draws. |
 | Turn Order Expo | Not drawn, and Play and Win is still open. Close it to run that draw. |
 
@@ -191,6 +193,7 @@ Set `SEED_ADMIN_EMAIL` to the email you sign in to Auth0 with. If that account d
 The data comes from fixed random seeds, so everyone gets the same names and games (registration codes, prize winners, and who has a game out at Always On vary). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`, with these exceptions:
 
 - Collections' prize types are set again.
+- If the admin user isn't a winner in Pocket Edition 2026's certified door prize draw, or in Short Rest 2026's while it isn't certified, they replace one of the winners.
 - If Always On is over, it moves back to the present, along with its checkouts.
 - Games in the example organizations that have no details, and haven't been synced with BoardGameGeek, get made-up ones.
 

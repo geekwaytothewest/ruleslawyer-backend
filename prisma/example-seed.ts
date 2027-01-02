@@ -8,9 +8,9 @@
 // This is for local development; never run it against production. The data is
 // generated from fixed random seeds, so running it again adds nothing new and
 // leaves existing rows alone. The exceptions are games with no details, which
-// get some, collections' prize types, which are set again, and the convention
-// that is on now: once it is over, running this again moves it back to the
-// present.
+// get some, collections' prize types, which are set again, the admin's two door
+// prizes, which they are given if they haven't won them, and the convention that
+// is on now: once it is over, running this again moves it back to the present.
 //
 // The first person to sign in only becomes super admin if there are no users
 // yet, and this script creates some. Set SEED_ADMIN_EMAIL to the email you sign
@@ -878,6 +878,103 @@ async function seedBadgeAccounts(
   });
 }
 
+/** Adds a checked-in badge for the admin, after a convention's other ones. */
+async function createAdminBadge(
+  tx: Prisma.TransactionClient,
+  conventionId: number,
+  admin: { id: number; email: string },
+  badgeTypeIds: Map<string, number>,
+) {
+  const last = await tx.attendee.findFirstOrThrow({
+    where: { conventionId },
+    orderBy: { badgeNumber: 'desc' },
+  });
+  const badgeNumber = String(Number(last.badgeNumber) + 1);
+
+  return tx.attendee.create({
+    data: {
+      conventionId,
+      userId: admin.id,
+      email: admin.email,
+      badgeName: 'Admin User',
+      badgeFirstName: 'Admin',
+      badgeLastName: 'User',
+      legalName: 'Admin User',
+      badgeNumber,
+      barcode: `*${badgeNumber}*`,
+      badgeTypeId: badgeTypeIds.get('Attendee'),
+      registrationCode: generateRegistrationCode(),
+      checkedIn: true,
+    },
+    select: { id: true },
+  });
+}
+
+/**
+ * Makes sure the admin is a winner in a collection's door prize draw, giving
+ * them a badge if they have none. They take the place of one of the winners, as
+ * any checked-in badge can win any door prize. If the draw is certified, they get
+ * that winner's copy too. Does nothing if the draw isn't in the given state.
+ */
+async function seedAdminDoorPrize(
+  convention: Convention,
+  collectionId: number,
+  state: 'drawn' | 'certified',
+  admin: { id: number; email: string },
+  badgeTypeIds: Map<string, number>,
+) {
+  const conventionId = convention.id;
+
+  const added = await prisma.$transaction(async (tx) => {
+    const draw = await tx.draw.findFirst({
+      where: {
+        conventionId,
+        collectionId,
+        type: DrawType.DOOR_PRIZES,
+        voidedAt: null,
+        certifiedAt: state === 'certified' ? { not: null } : null,
+      },
+      select: {
+        wins: {
+          select: {
+            id: true,
+            copyId: true,
+            attendee: { select: { userId: true } },
+          },
+          orderBy: { id: 'asc' },
+        },
+      },
+    });
+    if (
+      !draw?.wins.length ||
+      draw.wins.some(({ attendee }) => attendee.userId === admin.id)
+    ) {
+      return false;
+    }
+
+    const badge =
+      (await tx.attendee.findFirst({
+        where: { conventionId, userId: admin.id },
+        select: { id: true },
+      })) ?? (await createAdminBadge(tx, conventionId, admin, badgeTypeIds));
+    await tx.drawWin.update({
+      where: { id: draw.wins[0].id },
+      data: { attendeeId: badge.id },
+    });
+    if (state === 'certified') {
+      await tx.copy.update({
+        where: { id: draw.wins[0].copyId },
+        data: { winnerId: badge.id },
+      });
+    }
+    return true;
+  });
+
+  if (added) {
+    console.log(`  ${convention.name}: the admin won a door prize (${state})`);
+  }
+}
+
 /**
  * Gives the admin a badge at the convention that is on now, with Play and Win
  * games in each state: one still out, some returned with no play entered yet,
@@ -904,28 +1001,13 @@ async function seedAdminCheckOuts(
         return false;
       }
       if (!badge) {
-        const last = await tx.attendee.findFirstOrThrow({
-          where: { conventionId },
-          orderBy: { badgeNumber: 'desc' },
-        });
-        const badgeNumber = String(Number(last.badgeNumber) + 1);
-        badge = await tx.attendee.create({
-          data: {
-            conventionId,
-            userId: admin.id,
-            email: admin.email,
-            badgeName: 'Admin User',
-            badgeFirstName: 'Admin',
-            badgeLastName: 'User',
-            legalName: 'Admin User',
-            badgeNumber,
-            barcode: `*${badgeNumber}*`,
-            badgeTypeId: badgeTypeIds.get('Attendee'),
-            registrationCode: generateRegistrationCode(),
-            checkedIn: true,
-          },
-          select: { id: true, _count: { select: { checkOuts: true } } },
-        });
+        const { id } = await createAdminBadge(
+          tx,
+          conventionId,
+          admin,
+          badgeTypeIds,
+        );
+        badge = { id, _count: { checkOuts: 0 } };
       }
 
       const attendees = await tx.attendee.findMany({
@@ -1315,6 +1397,21 @@ async function main() {
             example.draws === 'drawn' && upcoming.size === 'large',
         },
       );
+
+      // The admin has already won one prize, and wins another once its draw is
+      // certified, to try out what a winner sees.
+      if (
+        upcoming.size === 'small' &&
+        (example.draws === 'drawn' || example.draws === 'certified')
+      ) {
+        await seedAdminDoorPrize(
+          convention,
+          doorPrizes.id,
+          example.draws,
+          admin,
+          badgeTypeIds,
+        );
+      }
     }
 
     if (example.name === RUNNING_NOW_ORGANIZATION) {

@@ -99,6 +99,38 @@ services:
       - ../ruleslawyer-frontend:/app
     command: npm run dev
 
+  # Prints a link to the dashboard once it and the API both respond, then exits.
+  # It polls instead of using healthchecks with depends_on, so a backend that
+  # doesn't compile yet can't make `docker compose up` give up.
+  ready:
+    profiles: ['ruleslawyer', 'all']
+    container_name: ruleslawyer-ready
+    image: node:24-alpine
+    init: true
+    command:
+      - node
+      - /ready.mjs
+      - http://localhost:8084${NEXT_PUBLIC_BASE_PATH:-}
+      - http://backend:8080/api/status
+      - http://frontend:3000${NEXT_PUBLIC_BASE_PATH:-}
+    volumes:
+      - ./scripts/ready.mjs:/ready.mjs:ro
+
+  # The same, for the dev server.
+  ready-dev:
+    profiles: ['dev']
+    container_name: ruleslawyer-ready-dev
+    image: node:24-alpine
+    init: true
+    command:
+      - node
+      - /ready.mjs
+      - http://localhost:3000
+      - http://backend:8080/api/status
+      - http://frontend-dev:3000
+    volumes:
+      - ./scripts/ready.mjs:/ready.mjs:ro
+
   postgres:
     profiles: ['backend', 'db', 'ruleslawyer', 'dev', 'all']
     image: postgres:17
