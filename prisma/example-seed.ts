@@ -66,6 +66,16 @@ const PRIZES = {
     doorPrizes: { games: 25, firstBarcode: 52001 },
   },
 } as const;
+// The admin's checkouts at the convention that is on now, latest first.
+const ADMIN_CHECKOUTS = [
+  'out',
+  'returned',
+  'returned',
+  'returned',
+  'submitted',
+  'submitted',
+  'submitted',
+] as const;
 const RUNNING_NOW_LIBRARY = { games: 100, firstBarcode: 50001 };
 
 // Accounts for trying out each role, which they have in every organization.
@@ -869,6 +879,113 @@ async function seedBadgeAccounts(
 }
 
 /**
+ * Gives the admin a badge at the convention that is on now, with Play and Win
+ * games in each state: one still out, some returned with no play entered yet,
+ * and some with one. Does nothing if their badge has checkouts already.
+ */
+async function seedAdminCheckOuts(
+  convention: Convention,
+  collectionId: number,
+  admin: { id: number; email: string },
+  badgeTypeIds: Map<string, number>,
+) {
+  const conventionId = convention.id;
+  const random = createRandom(`${convention.name} admin`);
+  const now = Date.now();
+
+  // All or nothing, so that a run that fails partway can be repeated.
+  const added = await prisma.$transaction(
+    async (tx) => {
+      let badge = await tx.attendee.findFirst({
+        where: { conventionId, userId: admin.id },
+        select: { id: true, _count: { select: { checkOuts: true } } },
+      });
+      if (badge?._count.checkOuts) {
+        return false;
+      }
+      if (!badge) {
+        const last = await tx.attendee.findFirstOrThrow({
+          where: { conventionId },
+          orderBy: { badgeNumber: 'desc' },
+        });
+        const badgeNumber = String(Number(last.badgeNumber) + 1);
+        badge = await tx.attendee.create({
+          data: {
+            conventionId,
+            userId: admin.id,
+            email: admin.email,
+            badgeName: 'Admin User',
+            badgeFirstName: 'Admin',
+            badgeLastName: 'User',
+            legalName: 'Admin User',
+            badgeNumber,
+            barcode: `*${badgeNumber}*`,
+            badgeTypeId: badgeTypeIds.get('Attendee'),
+            registrationCode: generateRegistrationCode(),
+            checkedIn: true,
+          },
+          select: { id: true, _count: { select: { checkOuts: true } } },
+        });
+      }
+
+      const attendees = await tx.attendee.findMany({
+        where: { conventionId, checkedIn: true, lostBadge: false },
+        select: { id: true },
+        orderBy: { badgeNumber: 'asc' },
+      });
+      const attendeeIndexes = new Map(attendees.map(({ id }, i) => [id, i]));
+      const gameIds: number[] = [];
+
+      // One after another, as a badge can only have one game out at a time.
+      for (const [i, state] of ADMIN_CHECKOUTS.entries()) {
+        const checkOut = new Date(now - 30 * MINUTE - i * 2 * HOUR);
+        const checkIn =
+          state === 'out' ? null : new Date(checkOut.getTime() + 90 * MINUTE);
+        // A different game each time, in a copy nobody else had then.
+        const copies = await tx.copy.findMany({
+          where: {
+            collectionId,
+            dateRetired: null,
+            gameId: { notIn: gameIds },
+            checkOuts: {
+              none: {
+                ...(checkIn && { checkOut: { lt: checkIn } }),
+                OR: [{ checkIn: null }, { checkIn: { gt: checkOut } }],
+              },
+            },
+          },
+          select: { id: true, gameId: true },
+          orderBy: { barcodeLabel: 'asc' },
+        });
+        const copy = pick(random, copies);
+        gameIds.push(copy.gameId);
+
+        const created = await tx.checkOut.create({
+          data: {
+            attendeeId: badge.id,
+            copyId: copy.id,
+            checkOut,
+            checkIn,
+            submitted: state === 'submitted',
+          },
+        });
+        if (state === 'submitted') {
+          await tx.player.createMany({
+            data: generatePlayers(random, created, attendees, attendeeIndexes),
+          });
+        }
+      }
+      return true;
+    },
+    { timeout: 120_000 },
+  );
+
+  console.log(
+    `  ${convention.name}: ${added ? `${ADMIN_CHECKOUTS.length} checkouts for the admin` : 'the admin already has checkouts'}`,
+  );
+}
+
+/**
  * If the convention that should be on now is over, moves it back to the
  * present. Its checkouts move too, so that the latest thing to happen was just
  * now and nothing is in the future. They only involve its own collections, so
@@ -1036,6 +1153,7 @@ async function seedConvention(
 /** The convention that is on now, with its own library and games out. */
 async function seedRunningConvention(
   organizationId: number,
+  admin: { id: number; email: string },
   adminIds: number[],
   badgeUsers: { id: number; email: string }[],
   lookups: Lookups,
@@ -1070,6 +1188,12 @@ async function seedRunningConvention(
         { isCheckedIn: (index) => index % 5 !== 4 },
       );
   await seedPlays(convention, [library.id, playAndWin.id]);
+  await seedAdminCheckOuts(
+    convention,
+    playAndWin.id,
+    admin,
+    lookups.badgeTypeIds,
+  );
 }
 
 async function main() {
@@ -1196,6 +1320,7 @@ async function main() {
     if (example.name === RUNNING_NOW_ORGANIZATION) {
       await seedRunningConvention(
         organization.id,
+        admin,
         adminIds,
         badgeUsers,
         lookups,

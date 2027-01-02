@@ -137,6 +137,7 @@ Set up a real deployment through Bruno or Swagger. For local development, you ca
 - Four made-up organizations, each with a small convention (300–500 attendees) and a large one (3,000–5,000 attendees), each with its own convention type.
 - The 2026 edition of each of those conventions, already over, with the same attendees, all checked in.
 - Meeple Meridian: Always On, a small convention that is on now. It starts the day before you run the seed and lasts four days. Most attendees are checked in, some games are out, and Play and Win is open. It has its own library.
+- A badge at Always On for the admin user, with Play and Win games in each state: one checked out, three checked in with no play submitted, and three checked in with one.
 - Cardboard Cascade Drought 2027, a cancelled convention.
 - One game library per organization, linked to all of its conventions except Always On. Each has one copy of 500 games picked from the BoardGameGeek top 2000, with made-up player counts, play times, weights, and descriptions.
 - A Play and Win collection and a door prize collection for each 2026 convention and Always On.
@@ -174,8 +175,9 @@ docker exec -e SEED_ADMIN_EMAIL=you@example.com ruleslawyer-backend node dist/pr
 
 Set `SEED_ADMIN_EMAIL` to the email you sign in to Auth0 with. If that account doesn't exist yet, it is created as a super admin, and you claim it the first time you sign in. This matters on an empty database: the first person to sign in only becomes super admin automatically if there are no users, and the seed creates some. If the account already exists, it becomes the owner of the new organizations but its super admin setting is not changed.
 
-The data comes from fixed random seeds, so everyone gets the same names and games (registration codes, prize winners, and who has a game out at Always On vary). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`, with two exceptions:
+The data comes from fixed random seeds, so everyone gets the same names and games (registration codes, prize winners, and who has a game out at Always On vary). Running the seed again adds nothing new and leaves existing rows alone, as long as you use the same `SEED_ADMIN_EMAIL`, with these exceptions:
 
+- Collections' prize types are set again.
 - If Always On is over, it moves back to the present, along with its checkouts.
 - Games in the example organizations that have no details, and haven't been synced with BoardGameGeek, get made-up ones.
 
