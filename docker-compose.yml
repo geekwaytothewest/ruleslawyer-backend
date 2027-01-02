@@ -1,6 +1,6 @@
 services:
   backend:
-    profiles: ['backend', 'ruleslawyer', 'all']
+    profiles: ['backend', 'ruleslawyer', 'dev', 'all']
     container_name: ruleslawyer-backend
     build:
       context: .
@@ -79,8 +79,28 @@ services:
     env_file:
       - ../ruleslawyer-frontend/.env.docker
 
+  # The dashboard's dev server, with hot reload. It runs the host's checkout
+  # and node_modules, so run `npm install` on the host first.
+  frontend-dev:
+    profiles: ['dev']
+    container_name: ruleslawyer-frontend-dev
+    # Debian, not alpine: the host's native packages are built for glibc.
+    image: node:24
+    # uid 1000, so that what it writes (.next) isn't owned by root on the host.
+    user: node
+    working_dir: /app
+    ports:
+      - 3000:3000
+    environment:
+      # Server-side requests go over the compose network. Overrides .env, which
+      # Next.js loads from the checkout. The browser uses NEXT_PUBLIC_API_URL.
+      - API_URL=http://backend:8080/api
+    volumes:
+      - ../ruleslawyer-frontend:/app
+    command: npm run dev
+
   postgres:
-    profiles: ['backend', 'db', 'ruleslawyer', 'all']
+    profiles: ['backend', 'db', 'ruleslawyer', 'dev', 'all']
     image: postgres:17
     container_name: ruleslawyer-db
     restart: always

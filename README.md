@@ -62,8 +62,9 @@ Boot only the services you need with one or more profiles.
 
 | Profile      | Services started                          |
 | ------------ | ----------------------------------------- |
-| `all`        | Everything                                |
+| `all`        | Everything except `frontend-dev` and the load test |
 | `backend`    | Backend + Postgres                        |
+| `dev`        | Backend + Postgres + Ruleslawyer dashboard dev server, with hot reload |
 | `db`         | Postgres                                  |
 | `ruleslawyer`| Backend + Postgres + Ruleslawyer dashboard |
 | `frontends`  | Admin + Librarian + Play and Win          |
@@ -78,6 +79,18 @@ Example — boot just the backend (with its database) and the admin frontend:
 ```bash
 docker compose --profile backend --profile admin up
 ```
+
+### Developing the dashboard
+
+```bash
+docker compose --profile dev up
+```
+
+This runs the backend, and `npm run dev` for `ruleslawyer-frontend` in a container at http://localhost:3000. It uses your checkout, so edits reload as usual. Before you start:
+
+- Run `npm install` in `ruleslawyer-frontend` on the host, and again whenever its dependencies change. The container uses the host's `node_modules`, so this needs a Linux host.
+- Create `ruleslawyer-frontend/.env` (not `.env.docker`), with `NEXT_PUBLIC_API_URL` set to `http://localhost:8080/api`. Compose sets `API_URL` for you.
+- Stop any `npm run dev` running on the host. It uses the same port and `.next` folder.
 
 ## API requests
 
