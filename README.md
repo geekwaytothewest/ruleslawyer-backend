@@ -44,6 +44,8 @@ docker compose --profile all up
 
 On startup the backend container automatically runs Prisma migrations and seeds the database, so no manual migration step is required.
 
+When the API and the Ruleslawyer dashboard are both up, the `ready` container prints a link to the dashboard and exits. If you started with `-d`, run `docker compose logs -f ready` to see it (`ready-dev` with the `dev` profile).
+
 | Service             | URL                                |
 | ------------------- | ---------------------------------- |
 | Backend             | http://localhost:8080              |
