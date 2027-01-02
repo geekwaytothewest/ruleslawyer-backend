@@ -122,6 +122,42 @@ describe('CollectionService', () => {
   });
 
   describe('importCollection', () => {
+    it.each([
+      ['PLAY_AND_WIN', 'PLAY_AND_WIN'],
+      ['DOOR_PRIZES', 'DOOR_PRIZES'],
+      ['', null],
+      [undefined, null],
+    ])('saves prize type %p as %p', async (value, saved) => {
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+      jest.spyOn(service, 'uploadCopies').mockResolvedValue({} as any);
+
+      await service.importCollection(
+        1,
+        {
+          name: { value: 'Prizes' },
+          ...(value !== undefined && { prizeType: { value } }),
+        },
+        Buffer.from(''),
+        ctx,
+      );
+
+      expect(
+        mockCtx.prisma.collection.create.mock.calls[0][0].data.prizeType,
+      ).toBe(saved);
+    });
+
+    it('rejects an unknown prize type without creating anything', async () => {
+      await expect(
+        service.importCollection(
+          1,
+          { name: { value: 'Prizes' }, prizeType: { value: 'RAFFLE' } },
+          Buffer.from(''),
+          ctx,
+        ),
+      ).rejects.toThrow('invalid prize type');
+      expect(mockCtx.prisma.collection.create).not.toHaveBeenCalled();
+    });
+
     it('should import a collection', async () => {
       mockCtx.prisma.collection.create.mockResolvedValueOnce({
         id: 1,
