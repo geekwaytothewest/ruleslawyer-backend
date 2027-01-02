@@ -64,7 +64,7 @@ describe('UserService', () => {
       });
       expect(mockCtx.prisma.user.findMany).toHaveBeenCalledWith({
         where: { AND: [either('doe'), either('jane')] },
-        select: { id: true, email: true, name: true },
+        select: { id: true, email: true, name: true, username: true },
         orderBy: [{ name: 'asc' }, { email: 'asc' }],
         take: 20,
       });
