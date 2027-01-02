@@ -42,7 +42,7 @@ export class UserService {
             ],
           })),
         },
-        select: { id: true, email: true, name: true },
+        select: { id: true, email: true, name: true, username: true },
         orderBy: [{ name: 'asc' }, { email: 'asc' }],
         take: USER_SEARCH_MAX_RESULTS,
       });

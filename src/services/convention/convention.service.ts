@@ -863,7 +863,7 @@ export class ConventionService {
           badgeType: true,
           // The linked account, so the editor can show who holds the badge.
           // Only what identifies the account: never superAdmin and the like.
-          user: { select: { id: true, email: true, name: true } },
+          user: { select: { id: true, email: true, name: true, username: true } },
         },
         orderBy: [{ badgeLastName: 'asc' }, { badgeFirstName: 'asc' }],
       };
