@@ -8,8 +8,9 @@
 // This is for local development; never run it against production. The data is
 // generated from fixed random seeds, so running it again adds nothing new and
 // leaves existing rows alone. The exceptions are games with no details, which
-// get some, and the convention that is on now: once it is over, running this
-// again moves it back to the present.
+// get some, collections' prize types, which are set again, and the convention
+// that is on now: once it is over, running this again moves it back to the
+// present.
 //
 // The first person to sign in only becomes super admin if there are no users
 // yet, and this script creates some. Set SEED_ADMIN_EMAIL to the email you sign
@@ -362,7 +363,9 @@ async function seedCollection(
 ) {
   const collection = await prisma.collection.upsert({
     where: { organizationId_name: { organizationId, name } },
-    update: {},
+    // Collections seeded before prize types existed were all migrated to Play
+    // and Win, which would stop the door prizes from being drawn.
+    update: { prizeType },
     create: {
       organizationId,
       name,
