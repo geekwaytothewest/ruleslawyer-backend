@@ -9,6 +9,7 @@ import {
 import { Convention, Prisma } from '@prisma/client';
 import { AttendeeService } from '../attendee/attendee.service';
 import { TabletopeventsService } from '../tabletopevents/tabletopevents.service';
+import { collectionListInclude } from '../../utils/collection-include';
 import { Context } from '../prisma/context';
 import { CheckOutService } from '../check-out/check-out.service';
 import { stringify } from 'csv-stringify';
@@ -116,9 +117,7 @@ export class ConventionService {
           collections: {
             include: {
               collection: {
-                include: {
-                  _count: true,
-                },
+                include: collectionListInclude,
               },
             },
             orderBy: {

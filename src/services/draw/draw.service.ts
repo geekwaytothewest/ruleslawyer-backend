@@ -419,6 +419,15 @@ export class DrawService {
     if (!collection.allowWinning) {
       throw new ConflictException('winning is not enabled for this collection');
     }
+    if (collection.prizeType && collection.prizeType !== type) {
+      throw new ConflictException(
+        `this collection can only be drawn for ${
+          collection.prizeType === DrawType.DOOR_PRIZES
+            ? 'door prizes'
+            : 'Play and Win'
+        }`,
+      );
+    }
     // Door prizes don't depend on plays, so they can be drawn at any time.
     if (type === DrawType.PLAY_AND_WIN && collection.playAndWinOpen) {
       throw new ConflictException('close Play and Win entries first');

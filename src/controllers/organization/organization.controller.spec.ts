@@ -187,6 +187,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -447,6 +448,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -456,6 +458,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -507,6 +510,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -516,6 +520,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -688,6 +693,25 @@ describe('OrganizationController', () => {
   });
 
   describe('CreateCollectionDto validation', () => {
+    it.each([
+      ['PLAY_AND_WIN', true],
+      ['DOOR_PRIZES', true],
+      [null, true],
+      [undefined, true],
+      ['RAFFLE', false],
+      ['', false],
+    ])('takes %p as a prize type: %p', async (prizeType, valid) => {
+      const dto = plainToInstance(CreateCollectionDto, {
+        name: 'My Collection',
+        allowWinning: true,
+        prizeType,
+      });
+
+      const errors = await validate(dto);
+
+      expect(errors.map((e) => e.property)).toEqual(valid ? [] : ['prizeType']);
+    });
+
     it('fails validation when name is not set', async () => {
       const dto = plainToInstance(CreateCollectionDto, { allowWinning: true });
 
@@ -706,6 +730,20 @@ describe('OrganizationController', () => {
   });
 
   describe('createCollection', () => {
+    it('saves the prize type', async () => {
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+
+      await controller.createCollection(1, {
+        name: 'New',
+        allowWinning: true,
+        prizeType: 'DOOR_PRIZES',
+      });
+
+      expect(
+        mockCtx.prisma.collection.create.mock.calls[0][0].data.prizeType,
+      ).toBe('DOOR_PRIZES');
+    });
+
     it('should create a collection when the body is valid', async () => {
       mockCtx.prisma.collection.create.mockResolvedValue({
         id: 1,
@@ -713,6 +751,7 @@ describe('OrganizationController', () => {
         organizationId: 1,
         public: false,
         allowWinning: true,
+        prizeType: null,
         archived: false,
       });
 

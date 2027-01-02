@@ -13,13 +13,26 @@ export class CollectionCountEntity {
   conventions: number;
 }
 
+// A certified draw, just to tell that the collection's winners are final.
+export class CertifiedDrawEntity {
+  @ApiProperty()
+  certifiedAt: Date;
+}
+
 // A Collection with whichever relations a given route includes. All are
 // optional because the includes vary: collection()/collectionsByOrg() add
 // `_count` (+ `conventions`), searchCopies() adds `organization` + `conventions`,
-// and convention() adds `_count`.
+// and convention() adds `_count`. Those with `_count` also have `draws`.
 export class CollectionWithRelationsEntity extends CollectionEntity {
   @ApiPropertyOptional({ type: () => CollectionCountEntity })
   _count?: CollectionCountEntity;
+
+  @ApiPropertyOptional({
+    type: () => CertifiedDrawEntity,
+    isArray: true,
+    description: 'The certified draw, if any. Provisional draws are left out.',
+  })
+  draws?: CertifiedDrawEntity[];
 
   @ApiPropertyOptional({ type: () => OrganizationEntity })
   organization?: OrganizationEntity;

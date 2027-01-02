@@ -480,6 +480,7 @@ export class OrganizationController {
       collectionData.name,
       collectionData.allowWinning,
       this.ctx,
+      collectionData.prizeType,
     );
   }
 }

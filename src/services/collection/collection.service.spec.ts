@@ -36,6 +36,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -53,6 +54,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
       mockCtx.prisma.$transaction.mockResolvedValue([
@@ -108,6 +110,7 @@ describe('CollectionService', () => {
           organizationId: 1,
           public: false,
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ]);
@@ -119,6 +122,42 @@ describe('CollectionService', () => {
   });
 
   describe('importCollection', () => {
+    it.each([
+      ['PLAY_AND_WIN', 'PLAY_AND_WIN'],
+      ['DOOR_PRIZES', 'DOOR_PRIZES'],
+      ['', null],
+      [undefined, null],
+    ])('saves prize type %p as %p', async (value, saved) => {
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+      jest.spyOn(service, 'uploadCopies').mockResolvedValue({} as any);
+
+      await service.importCollection(
+        1,
+        {
+          name: { value: 'Prizes' },
+          ...(value !== undefined && { prizeType: { value } }),
+        },
+        Buffer.from(''),
+        ctx,
+      );
+
+      expect(
+        mockCtx.prisma.collection.create.mock.calls[0][0].data.prizeType,
+      ).toBe(saved);
+    });
+
+    it('rejects an unknown prize type without creating anything', async () => {
+      await expect(
+        service.importCollection(
+          1,
+          { name: { value: 'Prizes' }, prizeType: { value: 'RAFFLE' } },
+          Buffer.from(''),
+          ctx,
+        ),
+      ).rejects.toThrow('invalid prize type');
+      expect(mockCtx.prisma.collection.create).not.toHaveBeenCalled();
+    });
+
     it('should import a collection', async () => {
       mockCtx.prisma.collection.create.mockResolvedValueOnce({
         id: 1,
@@ -126,6 +165,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -175,6 +215,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -184,6 +225,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -211,6 +253,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -220,6 +263,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -229,6 +273,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -262,6 +307,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -271,6 +317,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -280,6 +327,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -405,6 +453,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -414,6 +463,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -440,6 +490,7 @@ describe('CollectionService', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 
@@ -628,6 +679,30 @@ describe('CollectionService', () => {
   });
 
   describe('updateCollection', () => {
+    it.each([
+      ['not certified', null, 'DOOR_PRIZES', true],
+      ['certified, type kept', 'PLAY_AND_WIN', 'PLAY_AND_WIN', true],
+      ['certified, type changed', 'PLAY_AND_WIN', 'DOOR_PRIZES', false],
+      ['certified, type cleared', 'PLAY_AND_WIN', null, false],
+    ] as const)('sets the prize type: %s', async (_, certified, next, ok) => {
+      mockCtx.prisma.collection.findFirst.mockResolvedValue(
+        certified && ({ prizeType: certified } as any),
+      );
+      mockCtx.prisma.collection.update.mockResolvedValue({ id: 1 } as any);
+
+      const update = service.updateCollection(1, 'Name', true, ctx, next);
+
+      if (ok) {
+        await update;
+        expect(
+          mockCtx.prisma.collection.update.mock.calls[0][0].data.prizeType,
+        ).toBe(next);
+      } else {
+        await expect(update).rejects.toThrow('once a draw is certified');
+        expect(mockCtx.prisma.collection.update).not.toHaveBeenCalled();
+      }
+    });
+
     it('updates a collection', async () => {
       mockCtx.prisma.collection.update.mockResolvedValue({
         id: 1,

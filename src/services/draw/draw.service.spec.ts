@@ -70,6 +70,29 @@ describe('DrawService', () => {
     expect(mockCtx.prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['DOOR_PRIZES', 'PLAY_AND_WIN', 'only be drawn for door prizes'],
+    ['PLAY_AND_WIN', 'DOOR_PRIZES', 'only be drawn for Play and Win'],
+  ] as const)(
+    'refuses to draw or certify anything but the %s a collection is for',
+    async (prizeType, type, message) => {
+      mockCollection({ collection: { prizeType } });
+      mockCtx.prisma.draw.findFirst.mockResolvedValue(null);
+      await expect(service.draw(scope, { type }, 9, ctx)).rejects.toThrow(
+        message,
+      );
+
+      mockCtx.prisma.draw.findFirst.mockResolvedValue({
+        id: 5,
+        type,
+        conventionId: 1,
+      } as any);
+      await expect(service.certify(scope, 5, 9, ctx)).rejects.toThrow(message);
+      expect(mockCtx.prisma.draw.create).not.toHaveBeenCalled();
+      expect(mockCtx.prisma.$executeRaw).not.toHaveBeenCalled();
+    },
+  );
+
   it('leaves out plays outside the duration limits', async () => {
     mockCtx.prisma.draw.findFirst.mockResolvedValue(null);
     mockEntries();

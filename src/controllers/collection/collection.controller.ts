@@ -121,6 +121,7 @@ export class CollectionController {
       collectionData.name,
       collectionData.allowWinning,
       this.ctx,
+      collectionData.prizeType,
     );
   }
 

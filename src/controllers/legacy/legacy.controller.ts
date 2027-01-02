@@ -1458,6 +1458,7 @@ export class LegacyController {
       collection.name,
       collection.allowWinning,
       this.ctx,
+      collection.prizeType,
     );
   }
 
@@ -1477,6 +1478,7 @@ export class LegacyController {
       collection.name,
       collection.allowWinning,
       this.ctx,
+      collection.prizeType,
     );
   }
 

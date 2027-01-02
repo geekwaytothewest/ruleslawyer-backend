@@ -68,6 +68,7 @@ describe('LegacyController', () => {
             },
           ],
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ];
@@ -107,6 +108,7 @@ describe('LegacyController', () => {
             },
           ],
           allowWinning: false,
+          prizeType: null,
           archived: false,
         },
       ];
@@ -126,6 +128,7 @@ describe('LegacyController', () => {
           organizationId: 1,
           public: false,
           allowWinning: false,
+          prizeType: null,
           archived: false,
           copies: [
             {
@@ -2505,6 +2508,7 @@ describe('LegacyController', () => {
         organizationId: 1,
         public: false,
         allowWinning: true,
+        prizeType: null,
         archived: false,
       });
 
@@ -2517,6 +2521,39 @@ describe('LegacyController', () => {
     });
   });
 
+  describe('collection prize types', () => {
+    const body = {
+      name: 'Prizes',
+      allowWinning: true,
+      prizeType: 'DOOR_PRIZES' as const,
+    };
+
+    it('saves one when creating a collection', async () => {
+      mockCtx.prisma.convention.findUnique.mockResolvedValue({
+        id: 1,
+        organizationId: 1,
+      } as any);
+      mockCtx.prisma.collection.create.mockResolvedValue({ id: 1 } as any);
+
+      await controller.addCollection(1, 1, body);
+
+      expect(
+        mockCtx.prisma.collection.create.mock.calls[0][0].data.prizeType,
+      ).toBe('DOOR_PRIZES');
+    });
+
+    it('saves one when updating a collection', async () => {
+      mockCtx.prisma.collection.findFirst.mockResolvedValue(null);
+      mockCtx.prisma.collection.update.mockResolvedValue({ id: 1 } as any);
+
+      await controller.updateCollection(1, 1, body);
+
+      expect(
+        mockCtx.prisma.collection.update.mock.calls[0][0].data.prizeType,
+      ).toBe('DOOR_PRIZES');
+    });
+  });
+
   describe('updateCollection', () => {
     it('should update a collection', async () => {
       mockCtx.prisma.collection.update.mockResolvedValue({
@@ -2525,6 +2562,7 @@ describe('LegacyController', () => {
         organizationId: 1,
         public: false,
         allowWinning: false,
+        prizeType: null,
         archived: false,
       });
 

@@ -93,6 +93,25 @@ describe('CollectionController', () => {
   });
 
   describe('UpdateCollectionDto validation', () => {
+    it.each([
+      ['PLAY_AND_WIN', true],
+      ['DOOR_PRIZES', true],
+      [null, true],
+      [undefined, true],
+      ['RAFFLE', false],
+      ['', false],
+    ])('takes %p as a prize type: %p', async (prizeType, valid) => {
+      const dto = plainToInstance(UpdateCollectionDto, {
+        name: 'My Collection',
+        allowWinning: true,
+        prizeType,
+      });
+
+      const errors = await validate(dto);
+
+      expect(errors.map((e) => e.property)).toEqual(valid ? [] : ['prizeType']);
+    });
+
     it('fails validation when name is not set', async () => {
       const dto = plainToInstance(UpdateCollectionDto, { allowWinning: true });
 
@@ -132,10 +151,17 @@ describe('CollectionController', () => {
       const result = await controller.updateCollection(1, {
         name: 'My Collection',
         allowWinning: true,
+        prizeType: 'DOOR_PRIZES',
       } as any);
 
       expect(result).toEqual({ id: 1 });
-      expect(spy).toHaveBeenCalledWith(1, 'My Collection', true, ctx);
+      expect(spy).toHaveBeenCalledWith(
+        1,
+        'My Collection',
+        true,
+        ctx,
+        'DOOR_PRIZES',
+      );
     });
   });
 

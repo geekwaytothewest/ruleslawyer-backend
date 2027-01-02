@@ -351,18 +351,25 @@ async function seedCollection(
     gameCount,
     copiesPerGame = 1,
     firstBarcode = 1,
-    allowWinning = false,
+    prizeType,
   }: {
     gameCount: number;
     copiesPerGame?: number;
     firstBarcode?: number;
-    allowWinning?: boolean;
+    /** Set for collections whose copies can be won. */
+    prizeType?: DrawType;
   },
 ) {
   const collection = await prisma.collection.upsert({
     where: { organizationId_name: { organizationId, name } },
     update: {},
-    create: { organizationId, name, public: true, allowWinning },
+    create: {
+      organizationId,
+      name,
+      public: true,
+      allowWinning: prizeType !== undefined,
+      prizeType,
+    },
   });
 
   const games = sample(createRandom(name), BGG_TOP_GAMES, gameCount);
@@ -908,12 +915,12 @@ async function seedPrizeCollections(
       gameCount: playAndWin.games,
       copiesPerGame: PLAY_AND_WIN_COPIES_PER_GAME,
       firstBarcode: playAndWin.firstBarcode,
-      allowWinning: true,
+      prizeType: DrawType.PLAY_AND_WIN,
     }),
     doorPrizes: await seedCollection(organizationId, `${name} Door Prizes`, {
       gameCount: doorPrizes.games,
       firstBarcode: doorPrizes.firstBarcode,
-      allowWinning: true,
+      prizeType: DrawType.DOOR_PRIZES,
     }),
   };
 }
